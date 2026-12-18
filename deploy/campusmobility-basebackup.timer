@@ -1,0 +1,11 @@
+# 하루 한 번 새벽에 DB 전체를 백업한다 (9-3). install.sh 가 둔다.
+[Unit]
+Description=캠퍼스 이동수단 DB 기본 백업 (하루 한 번)
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

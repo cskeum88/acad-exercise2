@@ -1,0 +1,899 @@
+openapi: 3.0.3
+info:
+  title: 캠퍼스 이동수단 공유 시스템 - 이용자 API
+  version: 0.1.0
+  description: |
+    공개 리스너의 이용자 API 약속 (docs/implementation-plan.md 3.2).
+    서버(Go)와 화면(TypeScript) 코드는 이 파일에서 생성한다. 손으로 맞추지 않는다.
+    Walking Skeleton 범위: 경로 5개. 나머지는 구현 단계에서 추가한다.
+    화면 확인용 확장(12-10): 로그인·로그아웃, 내 정보, 이용 건 하나 조회, 반납 결과 필드.
+    2단계 예약 규칙(12-10): 취소, 적립금(취소·만료 금액 적립, 다음 선결제에서 먼저 차감), 운영 시간, 재예약 제한.
+    3단계 반납과 요금(12-10): 추가 요금 결제, 요금 규칙 파일(이용 건을 만들 때 당시 규칙을 고정해 feeRule 로 보여 준다).
+    8단계 첫 묶음(12-15): 결제 취소(refunding, refunded), 추가 요금을 내지 않은 사람의 새 예약 거절(UNPAID_FARE).
+    8단계 둘째 묶음(12-15): 제조사나 PG가 응답하지 않는 동안 새 예약 중단(BikeList.reservationsPaused, RESERVATIONS_PAUSED).
+    8단계 셋째 묶음(12-15): 이용 내역(listRentals)과 적립금 내역(listCredits), 약관·개인정보 동의(listLegalDocuments, giveConsents,
+    CONSENT_REQUIRED), 고장 신고(reportFault), 지금의 요금 규칙(getFeeRule). 제조사가 받지 못한 해제 요청은 자전거를 이용 중지하지 않는다.
+    9단계 첫 묶음(12-17): 외부 감시 서비스가 묻는 상태 확인(getHealth).
+    금액은 원 단위 정수. 오류는 Error 형식 하나.
+paths:
+  /api/v1/bikes:
+    get:
+      operationId: listBikes
+      summary: 자전거 목록 (모두에게 같은 목록, 3초마다 요청)
+      description: 새 예약을 받는지(reservationsPaused)도 함께 알려 준다. 목록이나 이 값이 바뀌면 ETag 가 바뀐다
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 자전거 목록
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BikeList"
+        "304":
+          description: 변경 없음
+  /api/v1/fee-rule:
+    get:
+      operationId: getFeeRule
+      summary: 지금 예약하면 적용되는 요금 규칙 (로그인 없이. 자전거 상세의 예상 요금)
+      description: 요금 규칙 파일이 바뀌면 새 예약부터 달라진다. 이미 예약한 건은 Rental.feeRule 을 쓴다
+      responses:
+        "200":
+          description: 지금의 요금 규칙
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeRule"
+  /api/v1/rentals:
+    get:
+      operationId: listRentals
+      summary: 내 이용 내역과 영수증 (최근 예약부터, 한 번에 20건)
+      description: |
+        - 진행 중인 건과 취소·만료, 결제 취소(refunding, refunded)된 건도 모두 들어 있다. 금액과 결제 취소 결과는 Rental 하나와 같다
+        - 결제창 정보(checkout, extraCheckout)와 지금 요금(currentFareKrw)은 담지 않는다. 진행 중인 건은 GET /api/v1/rentals/current 로 본다
+        - 다음 쪽은 앞 응답의 nextBefore 를 before 로 보낸다. nextBefore 가 없으면 마지막 쪽이다
+        - 거절 code: 404 RENTAL_NOT_FOUND(before 가 내 이용 건이 아님)
+      parameters:
+        - name: before
+          in: query
+          required: false
+          description: 이 이용 건보다 먼저 예약한 건부터 (앞 응답의 nextBefore)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 이용 내역
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RentalList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createRental
+      summary: 예약. 적립금을 먼저 차감하고 남은 금액만 카드로 결제한다
+      description: |
+        - 적립금이 30분 요금을 모두 덮으면 결제창 없이 바로 예약됨(reserved)으로 시작한다 (checkout 없음)
+        - 그렇지 않으면 결제 확인 중(payment_pending)으로 시작하고 checkout.amountKrw(= cardKrw)만 카드로 결제한다
+        - 거절 code
+          - 403 OUTSIDE_HOURS: 예약은 공휴일을 뺀 평일 08~22시(한국 시각)에만 받는다. 반납은 언제나 된다
+          - 403 CONSENT_REQUIRED: 약관·개인정보 동의를 하지 않았거나 문서가 새 판으로 바뀜 (Me.consentsNeeded). 새 예약만 막는다.
+            진행 중인 건의 결제·잠금 해제·반납·추가 요금은 동의와 상관없이 처리한다
+          - 403 BIKE_UNAVAILABLE: 운영자가 이용 중지한 자전거
+          - 404 BIKE_NOT_FOUND
+          - 409 UNPAID_FARE: 내지 않은 추가 요금(미수금)이 있음. GET /api/v1/rentals/current 의 그 건을 내면 바로 풀린다
+          - 409 ALREADY_RENTING: 한 사람은 한 대만 (진행 중인 건이 있음)
+          - 409 BIKE_TAKEN: 다른 사람이 먼저 예약함
+          - 409 RESERVE_COOLDOWN: 같은 사람이 취소·만료했거나 3분 안에 결제하지 못한 자전거는 5분간 다시 예약할 수 없다. retryAt에 다시 예약할 수 있는 시각
+          - 503 RESERVATIONS_PAUSED: 제조사나 PG가 응답하지 않아 새 예약을 잠시 받지 않는다. 다시 응답하면 저절로 풀린다.
+            이미 예약했거나 이용 중인 건의 결제·잠금 해제·반납은 계속 처리한다
+          - 503 PAYMENT_UNAVAILABLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRentalRequest"
+      responses:
+        "201":
+          description: 이용 건 생성. 결제창 정보 포함
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rental"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /api/v1/rentals/current:
+    get:
+      operationId: getCurrentRental
+      summary: 내 진행 중인 이용 건 (잠금 해제 화면에서 1초마다)
+      description: 미수금(due)까지 진행 중으로 본다. 취소·만료, 정산 완료, 결제 취소 중·취소됨은 204 이고 GET /api/v1/rentals/{rentalId} 로 본다
+      responses:
+        "200":
+          description: 진행 중인 이용 건
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rental"
+        "204":
+          description: 진행 중인 이용 건 없음
+        "401":
+          $ref: "#/components/responses/Problem"
+  /api/v1/rentals/{rentalId}/payment:
+    post:
+      operationId: confirmPayment
+      summary: 카드 인증 결과 전달. 시스템이 PG에 승인을 요청한다
+      parameters:
+        - $ref: "#/components/parameters/RentalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmPaymentRequest"
+      responses:
+        "200":
+          description: 처리 결과. 승인되면 reserved. 승인을 기다리는 사이 예약이 끝났으면 그 결제를 바로 취소한다 (refunding, refunded)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rental"
+        "202":
+          description: 승인 결과를 아직 모름. 주기 작업이 확인한다
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rental"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "402":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "410":
+          $ref: "#/components/responses/Problem"
+  /api/v1/rentals/{rentalId}/unlock:
+    post:
+      operationId: requestUnlock
+      summary: QR 잠금 해제 요청. 결과는 제조사 통보로 온다
+      description: |
+        - 예약됨이고 reservedUntil 전일 때만 받는다. 지났으면 409 RESERVATION_EXPIRED (만료 처리와 적립은 주기 작업이 한다)
+        - 1분이 지나도 자전거가 잠겨 있다고 제조사가 답하면 결제를 자동으로 취소한다(refunding → refunded, refundReason unlock_failed).
+          적립금으로 낸 몫은 바로 적립금으로 되돌린다. 이때부터 다른 자전거를 바로 예약할 수 있다
+        - 이때 제조사가 해제 요청을 받았는데도 풀리지 않은 자전거는 이용 중지된다. 장애로 제조사에 요청이 닿지 않았으면
+          자전거 탓이 아니므로 이용 중지하지 않는다 (결제 취소는 같다)
+      parameters:
+        - $ref: "#/components/parameters/RentalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnlockRequest"
+      responses:
+        "202":
+          description: 해제 요청 중
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rental"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  /api/v1/rentals/{rentalId}/cancel:
+    post:
+      operationId: cancelRental
+      summary: 예약 취소. 낸 금액(카드 + 적립금)은 모두 적립한다
+      description: |
+        - 결제 확인 중(승인 요청 전)이거나 예약됨일 때만 취소할 수 있다. 결과는 취소·만료(cancelled), creditedKrw에 적립한 금액
+        - 이미 취소·만료된 건을 다시 취소하면 같은 결과를 돌려준다 (적립은 한 번만)
+        - 그 자전거는 같은 사람이 5분간 다시 예약할 수 없다
+        - 거절 code: 409 PAYMENT_IN_PROGRESS(카드 승인 결과를 기다리는 중. 잠시 뒤 다시), 409 INVALID_STATE(잠금 해제를 요청한 뒤), 404 RENTAL_NOT_FOUND
+      parameters:
+        - $ref: "#/components/parameters/RentalId"
+      responses:
+        "200":
+          description: 취소·만료됨
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rental"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  /api/v1/rentals/{rentalId}/extra-payment:
+    post:
+      operationId: payExtraFare
+      summary: 반납 뒤 추가 요금 결제. 시스템이 PG에 승인을 요청한다
+      description: |
+        - 미수금(due)인 건만 낼 수 있다. 결제창 정보는 Rental.extraCheckout 에 있고, 금액은 extraKrw
+        - PG 주문번호는 이용 건 번호에서 만든 추가 요금 전용 번호다. 같은 요청이 두 번 와도 한 번만 승인·기록한다
+        - 승인되면 정산 완료(settled)와 원장 기록을 한 트랜잭션으로 남긴다. 이미 정산 완료된 건에 다시 보내면 같은 결과(200)를 돌려준다
+        - 승인 결과를 모르면 202 로 미수금 그대로 답하고, 주기 작업이 PG에 조회해 마무리한다
+        - 거절 code: 402 PAYMENT_DECLINED(카드 거절, 미수금 그대로), 409 NO_EXTRA_FARE(낼 추가 요금이 없음 - 미수금이 아님), 409 PAYMENT_IN_PROGRESS(앞선 승인 결과를 기다리는 중), 404 RENTAL_NOT_FOUND, 503 PAYMENT_UNAVAILABLE
+      parameters:
+        - $ref: "#/components/parameters/RentalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmPaymentRequest"
+      responses:
+        "200":
+          description: 정산 완료 (settled)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rental"
+        "202":
+          description: 승인 결과를 아직 모름. 미수금 그대로이고 주기 작업이 확인한다
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rental"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "402":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /api/v1/rentals/{rentalId}/fault:
+    post:
+      operationId: reportFault
+      summary: 고장 신고. 운영자가 확인해 처리한다
+      description: |
+        - 내 이용 건이고, 예약됨(reserved)이 된 뒤부터 끝나고 24시간 안까지 신고할 수 있다
+          (끝난 시각: 반납은 잠근 시각, 취소·만료는 그 시각, 타지 못하고 결제를 취소한 건은 결제 취소를 시작한 시각)
+        - 같은 건에서 같은 종류는 한 번만 기록한다. 다시 보내면 처음 신고를 그대로 돌려준다 (200)
+        - 신고해도 이용 건의 상태와 요금은 바뀌지 않는다. 자물쇠가 잠기지 않는 고장(lock)은 운영자가 이용을 종료하고,
+          요금은 신고한 시각(reportedAt)까지만 계산한다
+        - 브레이크(brake)와 타이어(tire)를 신고하면 그 자전거는 바로 이용 중지돼 새 예약을 받지 않는다. 이미 있는 예약과 타는 중인 건은 그대로 간다
+        - 거절 code: 404 RENTAL_NOT_FOUND, 409 INVALID_STATE(결제하지 않아 예약된 적이 없는 건), 409 FAULT_REPORT_CLOSED(끝난 지 24시간이 지남)
+      parameters:
+        - $ref: "#/components/parameters/RentalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FaultReportRequest"
+      responses:
+        "200":
+          description: 이미 신고한 종류. 처음 신고
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FaultReport"
+        "201":
+          description: 신고를 기록함
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FaultReport"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  /api/v1/rentals/{rentalId}:
+    get:
+      operationId: getRental
+      summary: 내 이용 건 하나 (반납 뒤 영수증 표시)
+      parameters:
+        - $ref: "#/components/parameters/RentalId"
+      responses:
+        "200":
+          description: 이용 건
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rental"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  /api/v1/me:
+    get:
+      operationId: getMe
+      summary: 로그인한 사람
+      responses:
+        "200":
+          description: 로그인한 사람
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Problem"
+  /api/v1/credits:
+    get:
+      operationId: listCredits
+      summary: 내 적립금 잔액과 내역 (최근 것부터, 한 번에 50건)
+      description: |
+        - 원장의 적립과 적립금 사용을 그대로 보여 준다. 잔액은 언제나 내역의 합이고 Me.creditBalanceKrw 와 같다
+        - 다음 쪽은 앞 응답의 nextBefore 를 before 로 보낸다. nextBefore 가 없으면 마지막 쪽이다
+      parameters:
+        - name: before
+          in: query
+          required: false
+          description: 이 번호(CreditEntry.no)보다 먼저 기록된 것부터
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: 적립금 잔액과 내역
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditList"
+        "401":
+          $ref: "#/components/responses/Problem"
+  /api/v1/legal-documents:
+    get:
+      operationId: listLegalDocuments
+      summary: 지금 게시한 약관·개인정보 문서 (로그인 없이 누구나 본다)
+      description: 문서 파일(config/legal-documents.json)의 순서 그대로다. consentRequired 인 문서는 예약하기 전에 동의해야 한다
+      responses:
+        "200":
+          description: 게시한 문서
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalDocumentList"
+  /api/v1/consents:
+    post:
+      operationId: giveConsents
+      summary: 약관·개인정보 동의. 누가 어느 판에 언제 동의했는지 남긴다
+      description: |
+        - 화면에서 본 문서의 kind 와 version 을 보낸다. 지금 게시한 판이 아니면 409 DOCUMENT_CHANGED 이고 하나도 기록하지 않는다
+        - 이미 동의한 판에 다시 동의하면 처음 시각을 지킨다
+        - 응답은 아직 동의하지 않은 문서(needed). 비었으면 예약할 수 있다
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsentRequest"
+      responses:
+        "200":
+          description: 기록함
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  /auth/login:
+    get:
+      operationId: login
+      summary: 학교 로그인 화면으로 보낸다 (돌아올 때 확인할 state 쿠키를 남긴다)
+      responses:
+        "302":
+          description: 학교 로그인 화면으로 이동
+          headers:
+            Location:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+  /auth/callback:
+    get:
+      operationId: loginCallback
+      summary: 학교 로그인 결과를 받아 로그인 세션을 만든다
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: cm_auth_state
+          in: cookie
+          required: false
+          schema:
+            type: string
+      responses:
+        "302":
+          description: 화면으로 이동. 실패하면 /?login=failed
+          headers:
+            Location:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: 로그인 세션을 지운다
+      parameters:
+        - name: cm_session
+          in: cookie
+          required: false
+          schema:
+            type: string
+      responses:
+        "204":
+          description: 로그아웃됨
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: 서버가 지금 이용자를 받을 수 있는지 (외부 감시 서비스용. 로그인 없이)
+      description: |
+        - 200: DB가 2초 안에 답하고 주기 작업이 돌고 있다. 아니면 503
+        - 본문은 되는지 안 되는지만 알린다. 이유, 버전, 주소는 알리지 않고 서버 로그에만 남긴다
+        - PG나 제조사 장애는 503이 아니다. 새 예약만 멈춘다 (BikeList.reservationsPaused)
+        - 1초 안에 다시 물으면 앞의 답을 그대로 준다. 쿠키는 보지 않는다. 답은 어디에도 저장하지 않게 보낸다(Cache-Control: no-store)
+      responses:
+        "200":
+          description: 이용자를 받을 수 있다
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: 이용자를 받을 수 없다
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+components:
+  parameters:
+    RentalId:
+      name: rentalId
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Problem:
+      description: 오류
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: 화면은 code를 보고 문구를 고른다
+          example: BIKE_TAKEN
+        message:
+          type: string
+        retryAt:
+          type: string
+          format: date-time
+          description: RESERVE_COOLDOWN 일 때 다시 예약할 수 있는 시각
+    Health:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+          description: 참이면 200, 거짓이면 503 과 함께 온다
+    Bike:
+      type: object
+      required: [id, name, mapX, mapY, batteryPercent, available]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        mapX:
+          type: integer
+          description: 캠퍼스 지도 이미지 위 x 좌표 (픽셀)
+        mapY:
+          type: integer
+        batteryPercent:
+          type: integer
+        available:
+          type: boolean
+    BikeList:
+      type: object
+      required: [version, bikes, reservationsPaused]
+      properties:
+        version:
+          type: integer
+          format: int64
+        reservationsPaused:
+          type: boolean
+          description: 참이면 제조사나 PG가 응답하지 않아 새 예약을 잠시 받지 않는다 (POST /api/v1/rentals 가 503 RESERVATIONS_PAUSED)
+        bikes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bike"
+    RentalState:
+      type: string
+      description: 이용 건 상태 10개 (architecture.md 6.5)
+      enum:
+        - payment_pending
+        - reserved
+        - unlocking
+        - in_use
+        - returning
+        - due
+        - settled
+        - cancelled
+        - refunding
+        - refunded
+    Checkout:
+      type: object
+      description: PG 결제창을 띄우는 데 필요한 값
+      required: [orderId, amountKrw, token]
+      properties:
+        orderId:
+          type: string
+        amountKrw:
+          type: integer
+          format: int64
+        token:
+          type: string
+    FeeRule:
+      type: object
+      description: 요금 규칙 한 버전. Rental.feeRule 은 그 이용 건에 고정된 규칙(예약할 때의 요금 규칙 파일 버전)으로 영수증의 요금 계산 설명에 쓰고, getFeeRule 은 지금 예약하면 적용되는 규칙이다
+      required: [version, baseMinutes, baseKrw, unitMinutes, unitKrw, maxKrw, holdMinutes]
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: 요금 규칙 버전 번호 (반영될 때마다 1씩 늘어난다)
+        baseMinutes:
+          type: integer
+          description: 선결제로 탈 수 있는 시간 (분)
+        baseKrw:
+          type: integer
+          format: int64
+          description: 선결제 금액
+        unitMinutes:
+          type: integer
+          description: 추가 요금 단위 (분). 단위보다 짧아도 한 단위로 올린다
+        unitKrw:
+          type: integer
+          format: int64
+          description: 단위마다 붙는 추가 요금
+        maxKrw:
+          type: integer
+          format: int64
+          description: 이용 건마다 최대 요금
+        holdMinutes:
+          type: integer
+          description: 결제한 뒤 자전거를 잡아 두는 시간 (분)
+    FaultKind:
+      type: string
+      description: 고장 종류 (타이어, 브레이크, 체인·페달, 자물쇠가 잠기지 않음, 그 밖)
+      enum: [tire, brake, chain, lock, other]
+    FaultReportRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          $ref: "#/components/schemas/FaultKind"
+        note:
+          type: string
+          maxLength: 200
+          description: 덧붙이는 설명 (200자까지). other 는 꼭 적는다. 이름·전화번호 같은 개인정보는 적지 않도록 화면이 안내한다
+    FaultReport:
+      type: object
+      required: [kind, reportedAt]
+      properties:
+        kind:
+          $ref: "#/components/schemas/FaultKind"
+        note:
+          type: string
+        reportedAt:
+          type: string
+          format: date-time
+          description: 신고한 시각 (서버 시각)
+        resolvedAt:
+          type: string
+          format: date-time
+          description: 운영자가 확인하고 처리한 시각. 없으면 아직 처리하지 않았다
+    RentalList:
+      type: object
+      required: [rentals]
+      properties:
+        rentals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Rental"
+        nextBefore:
+          type: string
+          description: 더 있으면 다음 쪽을 부를 때 before 로 보낼 값
+    CreditEntry:
+      type: object
+      required: [no, kind, amountKrw, balanceKrw, at, rentalId, bikeId]
+      properties:
+        no:
+          type: integer
+          format: int64
+          description: 내 적립금 기록의 순서 번호 (1부터)
+        kind:
+          type: string
+          enum: [earned, used]
+          description: 적립, 사용(선결제)
+        amountKrw:
+          type: integer
+          format: int64
+          description: 금액 (언제나 0보다 크다. 사용이면 잔액에서 빠진다)
+        balanceKrw:
+          type: integer
+          format: int64
+          description: 이 기록 뒤의 잔액
+        at:
+          type: string
+          format: date-time
+        rentalId:
+          type: string
+        bikeId:
+          type: string
+        reason:
+          type: string
+          enum: [cancelled_by_user, payment_timeout, hold_expired, unlock_failed, fault_accepted]
+          description: 적립한 이유 (이용자 취소, 3분 안에 결제하지 못함, 예약 5분 지남, 잠금이 풀리지 않음, 운영자가 고장 신고를 인정함). 적립일 때만 있다
+    CreditList:
+      type: object
+      required: [balanceKrw, entries]
+      properties:
+        balanceKrw:
+          type: integer
+          format: int64
+          description: 적립금 잔액
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditEntry"
+        nextBefore:
+          type: integer
+          format: int64
+          description: 더 있으면 다음 쪽을 부를 때 before 로 보낼 값
+    LegalDocumentKind:
+      type: string
+      description: 이용약관, 개인정보 수집·이용 동의, 개인정보 처리방침, 사업자 정보
+      enum: [terms, privacy_consent, privacy_policy, business]
+    LegalDocument:
+      type: object
+      required: [kind, version, title, body, consentRequired, draft]
+      properties:
+        kind:
+          $ref: "#/components/schemas/LegalDocumentKind"
+        version:
+          type: string
+          description: 문서의 판 (시행일 같은 이름). 내용이 바뀌면 판도 바뀐다
+        title:
+          type: string
+        body:
+          type: array
+          description: 문단 (차례대로)
+          items:
+            type: string
+        consentRequired:
+          type: boolean
+          description: 참이면 예약하기 전에 동의해야 한다
+        draft:
+          type: boolean
+          description: 참이면 검토받지 않은 초안이다. 운영 서버는 초안으로 시작하지 않는다
+    LegalDocumentList:
+      type: object
+      required: [documents]
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegalDocument"
+    ConsentRequest:
+      type: object
+      required: [documents]
+      properties:
+        documents:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/ConsentedDocument"
+    ConsentedDocument:
+      type: object
+      required: [kind, version]
+      properties:
+        kind:
+          $ref: "#/components/schemas/LegalDocumentKind"
+        version:
+          type: string
+    ConsentResult:
+      type: object
+      required: [needed]
+      properties:
+        needed:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegalDocumentKind"
+    Rental:
+      type: object
+      required: [id, bikeId, state, createdAt, prepayKrw, paymentDeadline, feeRule]
+      properties:
+        id:
+          type: string
+        bikeId:
+          type: string
+        state:
+          $ref: "#/components/schemas/RentalState"
+        createdAt:
+          type: string
+          format: date-time
+          description: 예약한 시각
+        prepayKrw:
+          type: integer
+          format: int64
+          description: 30분 선결제 금액 = creditUsedKrw + cardKrw
+        creditUsedKrw:
+          type: integer
+          format: int64
+          description: 선결제 중 적립금으로 낸 금액
+        cardKrw:
+          type: integer
+          format: int64
+          description: 선결제 중 카드로 낼 금액 (0이면 결제창 없음)
+        paymentDeadline:
+          type: string
+          format: date-time
+        reservedUntil:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        checkout:
+          $ref: "#/components/schemas/Checkout"
+        currentFareKrw:
+          type: integer
+          format: int64
+          description: 이용 중일 때 지금 반납하면 낼 요금
+        lockedAt:
+          type: string
+          format: date-time
+          description: 요금을 센 마지막 시각. 제조사가 알려 준 잠근 시각이고, 운영자가 이용을 끝냈으면(endedByOperator) 고장을 신고한 시각이나 끝낸 시각, 또는 그보다 이르면 제조사가 알려 준 잠근 시각
+        endedByOperator:
+          type: boolean
+          description: 참이면 운영자가 이용을 끝낸 건이다 (자전거를 잠글 수 없었음 등). 아니면 이 필드도 없다
+        rideMinutes:
+          type: integer
+          description: 이용 시간 (분, 올림)
+        fareKrw:
+          type: integer
+          format: int64
+          description: 확정 요금
+        extraKrw:
+          type: integer
+          format: int64
+          description: 추가 요금 = 확정 요금 - 선결제. 미수금(due)이면 아직 내지 않았고, 정산 완료(settled)면 냈거나 0이다
+        extraCheckout:
+          $ref: "#/components/schemas/Checkout"
+        extraPaidAt:
+          type: string
+          format: date-time
+          description: 추가 요금 결제가 승인된 시각 (추가 요금을 낸 건만)
+        feeRule:
+          $ref: "#/components/schemas/FeeRule"
+        endedAt:
+          type: string
+          format: date-time
+          description: 취소·만료된 시각
+        endReason:
+          type: string
+          enum: [cancelled_by_user, payment_timeout, hold_expired]
+          description: 취소·만료 이유 (이용자 취소, 3분 안에 결제하지 못함, 예약 5분 지남)
+        creditedKrw:
+          type: integer
+          format: int64
+          description: 적립금으로 돌려준 금액. 취소·만료면 낸 금액 전부, 결제 취소(refunding, refunded)면 적립금으로 낸 몫만 (카드로 낸 몫 cardKrw 는 카드 결제를 취소한다)
+        refundReason:
+          type: string
+          enum: [unlock_failed, late_approval, fault_accepted]
+          description: |
+            결제를 취소한 이유 (잠금이 풀리지 않음, 예약이 끝난 뒤에 카드가 승인됨, 운영자가 고장 신고를 인정함). refunding·refunded 일 때만 있다.
+            fault_accepted 는 탄 뒤에 취소한 것이라 요금(fareKrw)과 추가 요금(extraKrw)이 남아 있다: 추가 요금을 냈으면(extraPaidAt) 그 카드 결제도 취소하고,
+            내지 않았으면 받지 않는다
+        refundedAt:
+          type: string
+          format: date-time
+          description: 결제 취소가 확인된 시각 (refunded 일 때만)
+        refundDelayed:
+          type: boolean
+          description: 참이면 자동 취소를 10번 다시 시도해도 되지 않아 운영자가 확인하는 중이다 (refunding 일 때만)
+        faultReports:
+          type: array
+          description: 이 건에서 신고한 고장 (신고한 순서). 없으면 이 필드도 없다
+          items:
+            $ref: "#/components/schemas/FaultReport"
+    Me:
+      type: object
+      required: [userId, name, creditBalanceKrw, mockDevice, consentsNeeded]
+      properties:
+        userId:
+          type: string
+          description: 학번·교번
+        name:
+          type: string
+        creditBalanceKrw:
+          type: integer
+          format: int64
+          description: 적립금 잔액 (현금으로 돌려주지 않고 다음 결제에서 먼저 쓴다)
+        mockDevice:
+          type: boolean
+          description: 자전거 제조사가 모의 연동인가. 참일 때만 화면이 "모의:" 버튼(카메라 없이 잠금 풀기, 자물쇠 잠그기)을 보인다. 운영은 언제나 거짓
+        consentsNeeded:
+          type: array
+          description: 지금 게시한 판에 아직 동의하지 않은 문서. 비었으면 예약할 수 있다
+          items:
+            $ref: "#/components/schemas/LegalDocumentKind"
+    CreateRentalRequest:
+      type: object
+      required: [bikeId]
+      properties:
+        bikeId:
+          type: string
+    ConfirmPaymentRequest:
+      type: object
+      required: [authToken]
+      properties:
+        authToken:
+          type: string
+          description: PG 결제창에서 카드 인증을 마친 결과
+    UnlockRequest:
+      type: object
+      required: [bikeId]
+      properties:
+        bikeId:
+          type: string
+          description: QR에 담긴 자전거 번호

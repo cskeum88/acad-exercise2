@@ -1,0 +1,6 @@
+package: public
+output: internal/entry/public/api.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true

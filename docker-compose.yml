@@ -1,0 +1,22 @@
+# 개발·테스트 전용 PostgreSQL. 운영 서버는 Docker를 쓰지 않는다 (validation-report.md 6장)
+# 이름을 고정해, 프로젝트를 다른 폴더에 복사해 돌려도 같은 DB 컨테이너를 쓴다.
+name: acad-exercise2
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: campus-dev-only
+      POSTGRES_DB: campus
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campus -d campus"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - campus-db:/var/lib/postgresql
+
+volumes:
+  campus-db:

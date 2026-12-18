@@ -1,0 +1,13 @@
+bin/
+coverage*.out
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+web/dist-admin/*
+!web/dist-admin/.gitkeep
+web/coverage/
+web/playwright-report/
+web/test-results/
+web/qr-sheet/
+.DS_Store
+release/

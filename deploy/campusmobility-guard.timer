@@ -1,0 +1,11 @@
+# 운영 서버 표시를 1분마다 확인한다 (9-3). install.sh 가 둔다.
+[Unit]
+Description=캠퍼스 이동수단 운영 서버 표시 확인 (1분마다)
+
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

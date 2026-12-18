@@ -1,0 +1,62 @@
+# 캠퍼스 이동수단 앱. install.sh 가 /etc/systemd/system/ 에 둔다. 직접 고치지 않는다.
+#
+# 앱이 꺼지거나 응답하지 않으면 1분 안에 다시 켠다 (AD-A001, docs/implementation-plan.md 9-1단계):
+#   - 꺼지면 2초 뒤 다시 켠다 (Restart, RestartSec)
+#   - 앱은 자기 두 주소에 물어보고 주기 작업이 도는지 본 뒤에만 20초 안에 "살아 있음"을 보낸다.
+#     오지 않으면 systemd가 앱을 끝내고(5초) 다시 켠다 (WatchdogSec, TimeoutAbortSec)
+#   - 몇 번을 실패해도 다시 켜기를 멈추지 않는다 (StartLimitIntervalSec=0). DB가 늦게 켜질 때도 기다린다
+
+[Unit]
+Description=캠퍼스 이동수단 공유 시스템
+Documentation=file:///opt/campusmobility/current/README.md
+After=network-online.target postgresql@18-main.service campusmobility-guard.service
+Wants=network-online.target postgresql@18-main.service
+StartLimitIntervalSec=0
+# 쉬는 서버(운영 서버 표시가 다른 서버)는 앱을 켜지 않는다 (9-3, deploy/backup.sh)
+ConditionPathExists=!/var/lib/campusmobility/standby
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=campusmobility
+Group=campusmobility
+EnvironmentFile=/etc/campusmobility/app.env
+EnvironmentFile=/etc/campusmobility/secrets.env
+ExecStart=/opt/campusmobility/current/campusmobility
+WorkingDirectory=/opt/campusmobility/current
+Restart=always
+RestartSec=2s
+WatchdogSec=20s
+TimeoutAbortSec=5s
+TimeoutStartSec=5min
+TimeoutStopSec=20s
+
+# 앱은 DB와 네트워크만 쓰고 디스크에는 쓰지 않는다. 그 밖의 것은 막는다
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

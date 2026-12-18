@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="560" viewBox="0 0 800 560" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+  <rect width="800" height="560" fill="#DCEBD9"/>
+  <path d="M110 560 V440 L480 380 L700 400 M480 380 L470 230 L640 200 M470 230 L360 250" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="250" cy="330" rx="95" ry="55" fill="#C6DEC2"/>
+  <text x="250" y="337" text-anchor="middle" font-size="22" fill="#3F6B47">운동장</text>
+  <g fill="#C9D3CC">
+    <rect x="270" y="105" width="150" height="80" rx="8"/>
+    <rect x="415" y="250" width="150" height="62" rx="8"/>
+    <rect x="590" y="55" width="160" height="80" rx="8"/>
+    <rect x="650" y="380" width="130" height="68" rx="8"/>
+  </g>
+  <g fill="#17211C" font-size="24" font-weight="700" text-anchor="middle">
+    <text x="345" y="153">도서관</text>
+    <text x="490" y="289">학생회관</text>
+    <text x="670" y="103">공학관</text>
+    <text x="715" y="422">기숙사</text>
+  </g>
+  <rect x="60" y="470" width="110" height="34" rx="6" fill="#17211C"/>
+  <text x="115" y="494" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF">정문</text>
+</svg>

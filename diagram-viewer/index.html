@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캠퍼스 이동수단 다이어그램</title>
+<meta name="claude:search" content="캠퍼스 이동수단 공유 시스템의 설계 다이어그램을 모아 보는 검토용 페이지. 컨텍스트, Module, C&amp;C, Allocation 뷰와 상태 그림을 Mermaid로 그려 보여 주고, 그림마다 코드 복사와 Mermaid Live에서 열기 버튼이 있다. Software architecture diagram viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering review sheet, exact and quiet
+   IDEA a datasheet with numbered figure plates, each plate a diagram under review
+   PICTURE the rendered Mermaid diagram itself, full width, one plate per view
+   COLOUR white ground, cobalt #1240e0 title strip, pale #eef2ff plate zones; night #0a0d18
+   TYPE Space Grotesk 600 for figures and titles, Inter + Noto Sans KR for text
+   LAYOUT title strip with status; diagram links row; each plate = toolbar, figure, notes in two columns; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10142a,#e6eaff);--mut:light-dark(#4a5275,#a3acd1);--zone:light-dark(#eef2ff,#121a36);--line:light-dark(#d5dcf5,#26305a);--cob:light-dark(#1240e0,#7c96ff);--strip:#1240e0;--ok:light-dark(#0b7a43,#5ad69a);--wip:light-dark(#a3530a,#ffb066)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff}
+.strip h1{font:600 clamp(32px,5vw,48px)/1.05 "Space Grotesk","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.strip p{margin:0;max-width:70ch;color:#dbe3ff}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.nav a{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px;display:inline-flex;align-items:center;gap:8px}
+.nav a:hover,.nav a:focus-visible{background:rgba(255,255,255,.14);outline:none}
+.plate{border-top:1px solid var(--line)}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+.head h2{font:600 clamp(24px,3vw,32px)/1.1 "Space Grotesk","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0}
+.fignum{color:var(--cob);margin-right:10px}
+.meta{color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid currentColor;margin-left:8px;white-space:nowrap}
+.chip.ok{color:var(--ok)}
+.chip.wip{color:var(--wip)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.btn{font:600 14px Inter,"Noto Sans KR",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+.btn.pri{background:var(--cob);border-color:var(--cob);color:var(--bg)}
+.btn:hover{border-color:var(--cob)}
+.btn:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.msg{font-size:14px;color:var(--ok);align-self:center;min-height:1em}
+.fig{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+.fig svg{display:block;margin:0 auto;height:auto}
+.fig.full svg{max-width:none!important}
+.fig .err{color:var(--wip);font-size:14px}
+pre{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:12px 0 0}
+pre[hidden]{display:none}
+.notes{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 40px;margin-top:22px}
+.notes h3{font:600 17px/1.3 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 8px}
+.notes dl{margin:0}
+.notes dt{font-weight:600;margin-top:10px}
+.notes dd{margin:2px 0 0;color:var(--mut)}
+.notes ol,.notes ul{margin:0;padding-left:20px}
+.notes li{margin-bottom:6px}
+.foot{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:760px){.notes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{padding:10px}}
+.notes h3:not(:first-child){margin-top:24px}
+</style>
+</head>
+<body>
+<header class="band strip">
+  <div class="wrap">
+    <h1>캠퍼스 이동수단 공유 시스템 설계 다이어그램</h1>
+    <p>ACAD 설계 과정에서 만든 다이어그램을 그려서 보여 주는 검토용 페이지입니다. 각 그림의 "Mermaid Live에서 열기"를 누르면 코드가 들어간 편집기가 바로 열립니다.</p>
+    <nav class="nav" id="nav" aria-label="다이어그램 목록"></nav>
+  </div>
+</header>
+<main id="plates"></main>
+<footer class="band foot"><div class="wrap">원본 코드는 프로젝트의 docs/ 산출물에 있습니다. 이 페이지는 검토용 사본이며, 다이어그램이 확정되거나 추가될 때마다 갱신합니다.</div></footer>
+
+<script>
+{
+const D = [
+{
+id: "context",
+num: "그림 1",
+title: "컨텍스트 다이어그램",
+stage: "Stage 1 아키텍처 스토리",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph LR
+    USER(["학생 · 교직원 - 모바일 웹"])
+    ADMIN(["운영자 - 허용된 PC 또는 VPN"])
+    SYS["캠퍼스 이동수단 공유 시스템"]
+    LOCK["자전거 스마트락"]
+
+    subgraph REQ["오픈 필수 - 실제 연동"]
+        AUTH["학교 인증 시스템"]
+        PG["결제 시스템 PG"]
+        VENDOR["기기 제조사 시스템"]
+    end
+
+    subgraph OPT["연결되면 표시"]
+        SHUTTLE["셔틀 위치 추적 시스템"]
+        BUS["버스 도착정보 시스템"]
+    end
+
+    USER -->|탐색 · 예약 · QR 이용| SYS
+    ADMIN -->|기기 · 대여 관리| SYS
+    ADMIN -->|요금 규칙 파일 수정| SYS
+    SYS -->|로그인 확인| AUTH
+    SYS -->|결제 요청 · 재조회| PG
+    PG -->|결제 결과 통보| SYS
+    USER -->|결제창에서 카드 결제| PG
+    SYS -->|잠금 해제 요청 · 상태 조회| VENDOR
+    VENDOR -->|해제 · 반납 결과 · 기기 상태 통보| SYS
+    SHUTTLE -.->|셔틀 위치 · 도착 정보| SYS
+    BUS -.->|버스 도착 정보| SYS
+    USER -.->|자전거를 잠가 반납| LOCK
+    LOCK <-.->|기기 통신 - 시스템 외부| VENDOR`,
+notes: `<div><h3>엔티티</h3><dl>
+<dt>학생 · 교직원</dt><dd>모바일 웹으로 탐색, 예약, 결제, 이용. 같은 요금 규칙.</dd>
+<dt>운영자</dt><dd>허용된 PC 또는 VPN에서만 접속해 기기와 대여를 관리하고 요금 규칙 파일을 고친다.</dd>
+<dt>학교 인증 시스템</dt><dd>학교 구성원인지 확인. 오픈하려면 실제 연동 필요.</dd>
+<dt>결제 시스템 PG</dt><dd>카드 결제를 처리하고 결과를 먼저 알려 준다. 오픈하려면 실제 연동 필요.</dd>
+<dt>기기 제조사 시스템</dt><dd>잠금을 풀고, 해제와 반납 결과, 기기 상태를 알려 준다. 오픈하려면 실제 연동 필요.</dd>
+<dt>셔틀 · 버스 정보</dt><dd>실제 정보가 연결되면 화면에 표시하고, 그 전에는 숨긴다.</dd>
+<dt>자전거 스마트락</dt><dd>제조사와만 통신한다. 킥보드는 면허 문제(A2)가 확인되면 추가.</dd></dl></div>
+<div><h3>읽는 법</h3><ul>
+<li><strong>실선</strong>: 오픈할 때 반드시 동작해야 하는 연결.</li>
+<li><strong>점선</strong>: 연결되면 켜는 것(셔틀, 버스)과 이 시스템 밖에서 일어나는 일(스마트락).</li>
+<li>모의 연동은 개발과 테스트에만 쓰므로 그리지 않았다.</li></ul></div>`
+},
+{
+id: "module-l1",
+num: "그림 2",
+title: "Module 뷰 Level 1 (계층 개요)",
+stage: "Stage 3 아키텍처 합성",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph LR
+    IN["진입 계층 - 리스너 · 통보 수신 · 주기 작업"]
+    CORE["도메인 코어 - 도메인 모듈 5개 · 포트 4개"]
+    EXT["외부 연동 계층 - 어댑터 4개 · 조립"]
+    SHARED["공통 기반 - 저장소 · 요금 규칙 읽기 · 감사"]
+    OUT(["외부 시스템 - PG · 제조사 · 학교 인증"])
+    DB[("DB")]
+    FEE["요금 규칙 파일"]
+
+    IN -->|호출| CORE
+    CORE -->|저장 · 규칙 읽기 · 감사| SHARED
+    EXT -.->|포트 구현| CORE
+    EXT -->|연동| OUT
+    SHARED --> DB
+    SHARED --> FEE`,
+notes: `<div><h3>계층 4개</h3><dl>
+<dt>진입 계층</dt><dd>바깥에서 들어오는 네 개의 입구. 공개 리스너, 외부 통보 수신 경계, 관리자 리스너, 주기 작업.</dd>
+<dt>도메인 코어</dt><dd>핵심 로직(탐색, 대여, 정산, 계정, 운영)과 바깥을 부르는 유일한 창구인 포트 4개.</dd>
+<dt>외부 연동 계층</dt><dd>포트를 구현하는 어댑터 4개와, 설정으로 모의 또는 실제 어댑터를 고르는 조립.</dd>
+<dt>공통 기반</dt><dd>저장소, 요금 규칙 읽기, 감사 기록.</dd></dl></div>
+<div><h3>Stage 4에서 바뀐 것</h3><ul><li>없음. 바뀐 내용은 Level 2 그림에 표시했다.</li></ul>
+<h3>이 그림의 요점</h3><ul>
+<li>화살표가 <strong>외부 연동 계층에서 코어로</strong> 향한다. 코어는 외부 연동 계층을 모르므로 모의를 실제로 바꿔도 그대로다 (AD-M001).</li></ul></div>`
+},
+{
+id: "module-l2",
+num: "그림 3",
+title: "Module 뷰 Level 2 (모듈 상세)",
+stage: "Stage 4 Refined Architecture",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph TB
+    subgraph IN["진입 계층"]
+        PUB["공개 리스너 - 본인 확인 · 요청 제한"]
+        HOOK["외부 통보 수신 경계 - 서명 검증 · 요청 제한"]
+        ADM["관리자 리스너 - 휴대폰 인증"]
+        JOB["주기 작업 - 수집 · 만료 · 대사 · 연동 확인 · 재시작 확인"]
+    end
+
+    subgraph CORE["도메인 코어"]
+        subgraph MODS["도메인 모듈"]
+            RENT["대여 - 이용 건 상태 · 예약 차단 · 승인 판단"]
+            DISC["탐색 - 1초마다 DB와 맞춘 목록"]
+            BILL["정산 - 요금 · 원장 · 승인 · 결제 취소 · 대사"]
+            ACC["계정 - 로그인 · 동의 · 이용 제한"]
+            OPS["운영 - 자전거 관리 · 고장 처리 · 감사 조회"]
+        end
+        subgraph PORTS["포트"]
+            P_PAY["결제 포트"]
+            P_DEV["기기 포트"]
+            P_AUTH["인증 포트"]
+            P_CLK["시계 포트"]
+        end
+    end
+
+    subgraph EXT["외부 연동 계층"]
+        CFG["조립 - 운영 서버에서는 모의 금지"]
+        subgraph ADAPT["어댑터 - 모의 또는 실제"]
+            A_PAY["PG 어댑터"]
+            A_DEV["제조사 어댑터"]
+            A_AUTH["학교 인증 어댑터"]
+            A_CLK["시스템 시계"]
+        end
+    end
+
+    subgraph SHARED["공통 기반"]
+        STORE["저장소 - 자전거당 · 사람당 하나"]
+        RULE["요금 규칙 읽기 - 검사 후 반영"]
+        AUD["감사 기록 - 조회 · 거부된 요청"]
+    end
+
+    PG(["PG"])
+    VENDOR(["기기 제조사"])
+    SSO(["학교 인증"])
+    DB[("DB")]
+    FEE["요금 규칙 파일"]
+
+    PUB --> DISC
+    PUB --> RENT
+    PUB --> BILL
+    PUB --> ACC
+    HOOK --> RENT
+    ADM --> OPS
+    JOB --> DISC
+    JOB --> RENT
+    JOB --> BILL
+
+    RENT -->|목록 갱신| DISC
+    RENT -->|결제 · 결제 취소 · 정산| BILL
+    RENT -->|이용 제한 확인| ACC
+    OPS --> RENT
+    OPS --> BILL
+    OPS -->|학번 · 이름 조회| ACC
+
+    DISC --> P_DEV
+    RENT --> P_DEV
+    RENT --> P_CLK
+    BILL --> P_PAY
+    BILL --> P_CLK
+    ACC --> P_AUTH
+
+    ADM -->|거부 기록| AUD
+    HOOK -->|거부 기록| AUD
+    PUB -->|거부 기록| AUD
+    MODS --> STORE
+    MODS --> AUD
+    BILL --> RULE
+    OPS -->|규칙 · 오류 조회| RULE
+    AUD --> STORE
+    STORE --> DB
+    RULE --> FEE
+
+    A_PAY -.->|구현| P_PAY
+    A_DEV -.->|구현| P_DEV
+    A_AUTH -.->|구현| P_AUTH
+    A_CLK -.->|구현| P_CLK
+    CFG -.->|선택| ADAPT
+
+    A_PAY --> PG
+    A_DEV --> VENDOR
+    A_AUTH --> SSO
+
+    classDef added stroke:#e07a00,stroke-width:3px
+    classDef changed stroke:#e07a00,stroke-width:3px,stroke-dasharray:6 3
+    class PUB,HOOK,ADM,JOB,RENT,DISC,BILL,P_PAY,A_PAY,STORE,AUD changed`,
+notes: `<div><h3>Stage 4에서 바뀐 것</h3><p>새 모듈은 없고, 11곳의 동작이 바뀐다.</p><dl>
+<dt>대여 · 정산 · 결제 포트 · PG 어댑터</dt><dd>시스템이 3분 안인지 확인한 뒤 승인을 요청한다. 결제 취소를 다시 시도하기 전에 먼저 조회하고, PG 거래 목록과 대조한다 (AD-I002).</dd>
+<dt>저장소</dt><dd>진행 중인 이용 건을 자전거당 하나, 사람당 하나로 제한한다 (AD-I001).</dd>
+<dt>탐색</dt><dd>목록을 1초마다 DB와 맞춘다 (AD-P001).</dd>
+<dt>공개 리스너 · 통보 수신 경계 · 관리자 리스너</dt><dd>본인 것인지 확인하고, 요청이 너무 많으면 제한하며, 관리자는 휴대폰 인증을 거친다 (AD-S001).</dd>
+<dt>감사 기록</dt><dd>관리자 조회와 거부된 요청을 남긴다 (AD-S002).</dd>
+<dt>주기 작업</dt><dd>20초마다 연동을 확인하고, 앱이 다시 켜지면 진행 중인 건을 모두 확인한다 (AD-A001, A002).</dd></dl></div>
+<div><h3>의존 규칙 (Stage 5 준수 검사 기준)</h3><ol>
+<li>도메인 모듈은 어댑터를 직접 참조하지 않는다. 포트만 안다.</li>
+<li>진입 계층은 도메인 모듈만 호출한다. <strong>감사 기록은 예외다 (변경).</strong> 거부된 요청은 도메인 모듈까지 가지 않기 때문이다.</li>
+<li>공개 리스너와 외부 통보 수신 경계는 운영 모듈을 호출하지 않는다.</li>
+<li>금액과 원장은 정산 모듈만 쓴다.</li>
+<li>정산은 대여를 호출하지 않는다. 대여가 정산을 부른다.</li></ol>
+<h3>8-4단계에서 더한 선 (12-17)</h3><p>관리자 화면이 생기면서 <strong>운영</strong>이 계정(학번 · 이름 조회)과 요금 규칙 읽기(규칙 · 오류 조회)를 부른다. 관리자 리스너는 그대로 운영만 부른다.</p>
+<p class="meta">주황 실선 테두리는 추가, 주황 점선 테두리는 변경.</p></div>`
+},
+{
+id: "cc-l1",
+num: "그림 4",
+title: "C&C 뷰 Level 1 (런타임 개요 - 시나리오 A)",
+stage: "Stage 3 아키텍처 합성",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph LR
+    B(["이용자 브라우저들"])
+
+    subgraph PROC["애플리케이션 프로세스 1개"]
+        IN["진입 계층"]
+        CORE["도메인 코어"]
+        EXT["외부 연동 계층"]
+        SHARED["공통 기반"]
+    end
+
+    DB[("DB")]
+    FEE["요금 규칙 파일"]
+    OUT(["외부 시스템 - PG · 기기 제조사"])
+
+    B -->|예약 · 결제 · QR, 3초마다 목록 요청| IN
+    IN -->|동기 호출| CORE
+    CORE -->|포트 경유| EXT
+    EXT -->|HTTPS 요청| OUT
+    OUT -.->|비동기 통보| IN
+    CORE -->|상태 전이 · 원장 기록| SHARED
+    SHARED -->|트랜잭션| DB
+    SHARED -->|읽기| FEE`,
+notes: `<div><h3>시나리오 A</h3><p>이용자가 자전거를 예약하고 30분 요금을 결제한 뒤 QR로 잠금을 푼다. 그 사이 다른 이용자들의 화면에서는 그 자전거가 사라진다.</p>
+<h3>이 그림의 요점</h3><ul>
+<li><strong>외부로 나가는 길과 돌아오는 길이 다르다.</strong> 요청은 외부 연동 계층으로 나가고, 결과는 진입 계층으로 따로 들어온다.</li>
+<li><strong>화면 갱신은 브라우저가 묻는다.</strong> 서버가 먼저 보내지 않으므로 유지할 연결이 없다.</li></ul></div>
+<div><h3>Stage 4에서 바뀐 것</h3><ul><li>없음. 바뀐 내용은 Level 2 그림에 표시했다.</li></ul>
+<p class="meta">실선은 동기 호출이나 요청, 점선은 비동기 통보. 계층 이름은 그림 2와 같다.</p></div>`
+},
+{
+id: "cc-l2",
+num: "그림 5",
+title: "C&C 뷰 Level 2 (런타임 컴포넌트 상세 - 시나리오 A)",
+stage: "Stage 4 Refined Architecture",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph LR
+    B1(["예약하는 이용자 브라우저"])
+    B2(["다른 이용자 브라우저들"])
+
+    subgraph PROC["애플리케이션 프로세스 1개"]
+        subgraph IN["진입 계층"]
+            PUB["공개 리스너 - 본인 확인 · 요청 제한"]
+            HOOK["외부 통보 수신 경계 - 서명 검증 · 요청 제한"]
+            JOB["주기 작업"]
+        end
+        subgraph CORE["도메인 코어"]
+            DISC["탐색 - 자전거 목록"]
+            RENT["대여 - 이용 건 상태 · 예약 차단 · 승인 판단"]
+            BILL["정산 - 요금 · 원장 · 승인 · 결제 취소"]
+            P_PAY["결제 포트"]
+            P_DEV["기기 포트"]
+        end
+        subgraph EXT["외부 연동 계층"]
+            A_PAY["PG 어댑터"]
+            A_DEV["제조사 어댑터"]
+        end
+        subgraph SHARED["공통 기반"]
+            STORE["저장소"]
+            RULE["요금 규칙 읽기"]
+        end
+    end
+
+    DB[("DB - 자전거당 · 사람당 하나")]
+    FEE["요금 규칙 파일"]
+    PG(["PG"])
+    VENDOR(["기기 제조사"])
+
+    B1 -->|예약 · 결제 · QR| PUB
+    B2 -->|3초마다 목록 요청| PUB
+    PUB -->|목록 읽기| DISC
+    PUB -->|예약 · 이용 시작| RENT
+    RENT -->|목록 갱신| DISC
+    RENT -->|승인 · 결제 취소 요청| BILL
+    BILL --> P_PAY
+    P_PAY --- A_PAY
+    A_PAY -->|승인 · 조회 · 취소 · 거래 목록| PG
+    PG -.->|결제 결과 통보| HOOK
+    RENT --> P_DEV
+    P_DEV --- A_DEV
+    A_DEV -->|해제 요청 · 상태 조회| VENDOR
+    VENDOR -.->|해제 결과 통보| HOOK
+    HOOK -->|검증 후 전달| RENT
+    JOB -->|1분마다 기다린 건, 20초마다 연동 확인| RENT
+    JOB -->|3분마다 대조| BILL
+    JOB -->|1초마다 목록 맞춤| DISC
+    DISC -->|목록 읽기| STORE
+    RENT -->|상태 전이| STORE
+    BILL -->|원장 기록| STORE
+    BILL -->|당시 요금 규칙| RULE
+    STORE -->|트랜잭션| DB
+    RULE -->|읽기| FEE
+
+    classDef added stroke:#e07a00,stroke-width:3px
+    classDef changed stroke:#e07a00,stroke-width:3px,stroke-dasharray:6 3
+    class PUB,HOOK,JOB,DISC,RENT,BILL,P_PAY,A_PAY,STORE,DB changed`,
+notes: `<div><h3>Stage 4에서 바뀐 것</h3><ul>
+<li><strong>승인은 시스템이 요청한다</strong>: 대여가 3분 안인지 확인한 뒤 정산에 승인을 맡긴다.</li>
+<li><strong>주기 작업의 간격이 정해졌다</strong>: 목록 맞춤 1초, 연동 확인 20초, 기다린 건 1분, PG 대조 3분.</li>
+<li><strong>DB가 중복을 막는다</strong>: 자전거당 하나, 사람당 하나.</li></ul></div>
+<div><h3>연결 종류</h3><ul>
+<li><strong>실선</strong>: 응답을 기다리는 호출이나 요청. 기다리는 동안 다른 요청을 막지 않고, DB도 붙잡지 않는다.</li>
+<li><strong>점선</strong>: 외부에서 나중에 오는 통보.</li>
+<li><strong>화살표 없는 선</strong>: 포트와 그것을 구현하는 어댑터.</li></ul>
+<p class="meta">주황 실선 테두리는 추가, 주황 점선 테두리는 변경.</p></div>`
+},
+{
+id: "cc-seq",
+num: "그림 6",
+title: "C&C 뷰 시퀀스 (시나리오 A)",
+stage: "Stage 4 Refined Architecture",
+status: "ok",
+statusText: "확정",
+code: `sequenceDiagram
+    autonumber
+    actor B1 as 예약하는 이용자
+    participant PUB as 공개 리스너
+    participant HOOK as 외부 통보 수신 경계
+    participant JOB as 주기 작업
+    participant RENT as 대여
+    participant BILL as 정산
+    participant STORE as 저장소 · DB
+    participant EXT as 외부 연동 계층
+    participant PG as PG
+    participant VENDOR as 기기 제조사
+    actor B2 as 다른 이용자들
+
+    Note over B1,B2: 1단계 - 자전거 잡아 두기
+    B1->>PUB: 예약 요청
+    PUB->>RENT: 예약
+    RENT->>RENT: 운영 시간, 1인 1대, 이용 제한, 외부 장애 확인
+    rect rgba(224, 122, 0, 0.18)
+    RENT->>STORE: 자전거당 하나, 사람당 하나일 때만 결제 확인 중으로 기록
+    alt 다른 사람이 먼저 잡았거나 이미 예약이 있음
+        STORE-->>RENT: 거부
+        RENT-->>PUB: 예약 실패
+        PUB-->>B1: 실패 이유 안내
+    else 성공
+        STORE-->>RENT: 기록됨 - 당시 요금 규칙 고정
+    end
+    end
+    B2->>PUB: 3초마다 목록 요청
+    PUB-->>B2: 잡힌 자전거가 빠진 목록
+
+    Note over B1,B2: 2단계 - 결제, 최대 3분
+    RENT->>BILL: 30분 요금 결제 준비 - 적립금 먼저 차감
+    BILL->>EXT: 결제창 요청
+    EXT->>PG: 결제창 요청
+    PG-->>EXT: 결제창 정보
+    EXT-->>PUB: 결제창 정보 - 정산과 대여를 거쳐 반환
+    PUB-->>B1: 결제창 열기
+    rect rgba(224, 122, 0, 0.18)
+    B1->>PG: 카드 인증 - 돈은 아직 빠져나가지 않음
+    PG-->>B1: 인증 완료
+    B1->>PUB: 인증 결과 전달
+    PUB->>RENT: 결제 승인
+    alt 3분 안이고 예약이 유효함
+        RENT->>STORE: 승인 요청 시각 기록 - 최대 1분 더 잡아 둠
+        RENT->>BILL: 결제 승인 요청
+        BILL->>EXT: 승인 요청
+        EXT->>PG: 승인 요청
+        alt 응답이 옴
+            PG-->>EXT: 승인됨 - 이때 돈이 빠져나감
+        else 응답이 끊김
+            JOB->>RENT: 1분마다 기다린 건 확인
+            RENT->>BILL: 결제 확인 요청
+            BILL->>EXT: 재조회
+            EXT->>PG: 결제 상태 조회
+            PG-->>EXT: 승인됨
+        end
+        BILL->>STORE: 원장 기록
+        RENT->>STORE: 예약됨으로 변경
+        Note over RENT,STORE: 두 기록을 한 트랜잭션으로 확정
+    else 3분이 지남
+        RENT->>STORE: 취소 · 만료로 변경
+        Note over RENT,STORE: 승인을 요청하지 않아 돈이 빠져나가지 않음
+    end
+    end
+
+    Note over B1,B2: 3단계 - QR 잠금 해제
+    B1->>PUB: QR 스캔
+    rect rgba(224, 122, 0, 0.18)
+    PUB->>PUB: 본인 예약인지 확인
+    end
+    PUB->>RENT: 이용 시작
+    RENT->>STORE: 예약됨일 때만 해제 요청 중으로 변경
+    RENT->>EXT: 잠금 해제 요청
+    EXT->>VENDOR: 잠금 해제 요청
+    alt 해제 결과 통보가 옴
+        VENDOR-)HOOK: 해제 결과 통보
+        HOOK->>RENT: 서명 검증 후 전달
+    else 3초 안에 오지 않음
+        JOB->>RENT: 해제 요청 중인 건 확인
+    end
+    RENT->>EXT: 자전거 상태 조회
+    EXT->>VENDOR: 자전거 상태 조회
+    VENDOR-->>EXT: 자전거 상태
+    alt 풀린 것을 확인
+        RENT->>STORE: 이용 중으로 변경
+    else 잠겨 있는 것을 확인
+        RENT->>STORE: 결제 취소 중으로 변경, 자전거 이용 중지
+        RENT->>BILL: 결제 취소 요청
+    end
+    B1->>PUB: 1초마다 결과 확인
+    PUB-->>B1: 이용 시작 또는 결제 취소 안내`,
+notes: `<div><h3>Stage 4에서 바뀐 것 (주황 배경)</h3><ul>
+<li><strong>1단계</strong>: DB가 자전거당 하나, 사람당 하나로 제한한다 (AD-I001).</li>
+<li><strong>2단계</strong>: 이용자는 카드 인증만 하고, 승인은 시스템이 3분 안인지 확인한 뒤 요청한다. 3분이 지나면 돈이 빠져나가지 않는다 (AD-I002).</li>
+<li><strong>2단계</strong>: 승인을 요청하면 결과를 알 때까지 자전거를 최대 1분 더 잡아 둔다 (AD-I001, I002).</li>
+<li><strong>3단계</strong>: QR을 스캔한 사람이 예약한 사람인지 확인한다 (AD-S001).</li></ul></div>
+<div><h3>그대로인 것</h3><ul>
+<li><strong>통보를 그대로 믿지 않음</strong>: 서명을 검증하고 다시 물은 뒤 확정한다.</li>
+<li><strong>한 트랜잭션</strong>: 원장과 예약 상태를 함께 확정한다.</li>
+<li><strong>잠금 확인</strong>: 잠겨 있다고 확인한 뒤에만 결제를 취소한다.</li></ul></div>`
+},
+{
+id: "alloc-l1",
+num: "그림 7",
+title: "Allocation 뷰 Level 1 (배포 개요)",
+stage: "Stage 4 Refined Architecture",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph TB
+    subgraph NET["인터넷"]
+        STU(["이용자 브라우저"])
+        EXTS(["외부 시스템 - PG · 제조사 · 학교 인증"])
+        MON["외부 감시 서비스"]
+    end
+
+    OPPC(["운영자 - 허용된 PC 또는 VPN"])
+    FW["방화벽 - 학교 · 서버"]
+
+    subgraph CAMPUS["교내망"]
+        SRV["교내 서버 1대 - 프록시 · 애플리케이션 · DB"]
+    end
+
+    subgraph AWS["AWS"]
+        BAK[("암호화한 백업")]
+        TMP["임시 서버 - 고장 났을 때만"]
+    end
+
+    STU -->|HTTPS 443| FW
+    EXTS -->|통보 - HTTPS 443| FW
+    MON -->|응답 확인| FW
+    OPPC -->|관리자 전용 포트| FW
+    FW -->|443은 모두, 관리자 포트는 허용 목록만| SRV
+    SRV -->|결제 · 해제 · 로그인 확인| EXTS
+    SRV -->|1분마다 복사| BAK
+    MON -.->|멈추면 알림| OPPC
+    OPPC -.->|임시 서버 열기| TMP
+    BAK -.->|2시간 이내 복구| TMP
+    STU -.->|도메인 전환| TMP
+
+    classDef added stroke:#e07a00,stroke-width:3px
+    classDef changed stroke:#e07a00,stroke-width:3px,stroke-dasharray:6 3
+    class MON,BAK,TMP added
+    class SRV changed`,
+notes: `<div><h3>Stage 4에서 바뀐 것</h3><dl>
+<dt>외부 감시 서비스 (추가)</dt><dd>서버가 멈추면 운영자에게 알린다.</dd>
+<dt>AWS 백업 (추가)</dt><dd>1분마다 암호화해 복사한다. 교내 백업 저장소는 없앴다.</dd>
+<dt>AWS 임시 서버 (추가)</dt><dd>교내 서버가 고장 났을 때만 열어 2시간 안에 복구한다.</dd></dl></div>
+<div><h3>읽는 법</h3><ul>
+<li><strong>실선</strong>: 평소에 계속 하는 일. <strong>점선</strong>: 고장 났을 때만 하는 일.</li></ul>
+<p class="meta">주황 실선 테두리는 추가, 주황 점선 테두리는 변경.</p></div>`
+},
+{
+id: "alloc-l2",
+num: "그림 8",
+title: "Allocation 뷰 Level 2 (배포 상세)",
+stage: "Stage 4 Refined Architecture",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph TB
+    subgraph NET["인터넷"]
+        STU(["이용자 브라우저"])
+        subgraph EXTS["외부 시스템"]
+            PG(["PG"])
+            VENDOR(["기기 제조사"])
+            SSO(["학교 인증"])
+        end
+        MON["외부 감시 서비스"]
+    end
+
+    OPPC(["운영자 - 허용된 PC 또는 VPN"])
+    FW["학교 방화벽 - 443 허용"]
+
+    subgraph CAMPUS["교내망"]
+        subgraph SRV["교내 서버 1대"]
+            SFW["서버 방화벽 - 관리자 포트는 허용 목록만"]
+            PROXY["리버스 프록시 - HTTPS · 압축"]
+            subgraph APP["애플리케이션 1개"]
+                PUB["공개 리스너"]
+                HOOK["외부 통보 수신 경계"]
+                ADM["관리자 리스너"]
+                JOB["주기 작업"]
+            end
+            SUP["프로세스 감시"]
+            SEC["비밀 설정"]
+            FEE["요금 규칙 파일"]
+            DB[("DB")]
+            BKJ["백업 작업"]
+        end
+    end
+
+    subgraph AWS["AWS"]
+        BAK[("암호화한 백업 · 운영 서버 표시")]
+        TMP["임시 서버 - 교내 서버와 같은 구성"]
+    end
+
+    STU -->|HTTPS 443| FW
+    EXTS -->|통보 - PG · 제조사| FW
+    MON -->|응답 확인| FW
+    MON -.->|멈추면 알림| OPPC
+    FW --> SFW
+    OPPC -->|관리자 화면 · 파일 수정| SFW
+    SFW --> PROXY
+    SFW -->|파일 수정| FEE
+    PROXY -->|이용자 요청| PUB
+    PROXY -->|통보 경로| HOOK
+    PROXY -->|관리자 포트| ADM
+    APP --> DB
+    APP -->|시작할 때 읽기| SEC
+    APP -->|바뀌면 읽기| FEE
+    SUP -->|감시 · 재시작| APP
+    DB -->|바뀐 기록| BKJ
+    BKJ -->|1분마다 복사 · 확인| BAK
+    BAK -.->|2시간 이내 복구| TMP
+    OPPC -.->|임시 서버 열기| TMP
+
+    classDef added stroke:#e07a00,stroke-width:3px
+    classDef changed stroke:#e07a00,stroke-width:3px,stroke-dasharray:6 3
+    class MON,BKJ,BAK,TMP added
+    class PROXY,SUP,DB,SEC changed`,
+notes: `<div><h3>Stage 4에서 바뀐 것</h3><dl>
+<dt>백업 작업 (추가)</dt><dd>바뀐 기록과 감사 기록을 1분마다 암호화해 AWS에 복사한다 (AD-A001, S002).</dd>
+<dt>운영 서버 표시 (추가)</dt><dd>지금 교내와 임시 중 어느 서버가 일할지 적어 둔다. 자기 차례가 아닌 서버는 앱을 켜지 않으므로 한 번에 한 서버만 동작한다 (AD-I002).</dd>
+<dt>AWS 백업 (추가)</dt><dd>교내 서버에서는 지울 수 없고, 보관 기간이 지나면 AWS가 자동으로 지운다 (AD-S002).</dd>
+<dt>비밀 설정 (변경)</dt><dd>교내 서버가 고장 나도 백업을 풀 수 있게, 운영자가 사본을 서버 밖에 보관한다 (AD-A001).</dd>
+<dt>임시 서버 · 외부 감시 서비스 (추가)</dt><dd>멈추면 운영자에게 알리고, 운영자가 AWS에 임시 서버를 연다. 관리자 허용 목록은 교내 서버와 같다 (AD-A001).</dd>
+<dt>리버스 프록시 (변경)</dt><dd>자전거 목록과 화면 파일을 압축하고, 지도는 브라우저에 저장하게 한다. 개인정보 화면은 제외한다 (AD-P001, S001).</dd>
+<dt>DB (변경)</dt><dd>진행 중인 이용 건을 자전거당 하나, 사람당 하나로 제한한다 (AD-I001).</dd>
+<dt>프로세스 감시 (변경)</dt><dd>앱이 꺼졌을 때뿐 아니라 응답이 없을 때도 재시작한다 (AD-A001).</dd>
+<dt>교내 백업 저장소 (제거)</dt><dd>AWS 백업으로 바꿨다.</dd>
+<dt>그대로인 것</dt><dd>서버 사양은 4코어, 8GB, 1Gbps 이상이고, 애플리케이션은 localhost에서만 접속을 받는다.</dd></dl></div>
+<div><h3>AWS로 옮길 때 (AD-M002, 예시)</h3><dl>
+<dt>학교 방화벽 · 서버 방화벽</dt><dd>보안 그룹(관리자 포트는 허용 목록)과 VPN</dd>
+<dt>교내 서버 1대</dt><dd>EC2 1대. 애플리케이션은 그대로</dd>
+<dt>DB · 백업</dt><dd>관리형 DB와 자동 백업. 접속 주소만 변경</dd>
+<dt>비밀 설정</dt><dd>비밀 관리 서비스. 배포 스크립트가 같은 방식으로 넘겨 준다</dd></dl>
+<p class="meta">실선은 평소에 하는 일, 점선은 고장 났을 때만 하는 일. 주황 실선 테두리는 추가, 주황 점선 테두리는 변경. 앱이 외부 시스템을 부르는 선과 고장 때의 도메인 전환은 그림 7에 있다.</p></div>`
+},
+{
+id: "rental-state",
+num: "그림 9",
+title: "이용 건 상태",
+stage: "Stage 4 Refined Architecture",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph TB
+    START(["예약 시작"])
+
+    subgraph RSV["예약"]
+        PAY["결제 확인 중"]
+        HELD["예약됨"]
+    end
+
+    subgraph RIDE["이용"]
+        UNLOCK["해제 요청 중"]
+        USING["이용 중"]
+        RETURN["반납 처리 중"]
+    end
+
+    subgraph SETTLE["정산"]
+        DUE["미수금"]
+        DONE(["정산 완료"])
+    end
+
+    subgraph CANCEL["취소"]
+        EXPIRED(["취소 · 만료"])
+        REFUNDING["결제 취소 중"]
+        REFUNDED(["결제 취소됨"])
+    end
+
+    START -->|결제 시작| PAY
+    START -->|적립금으로 전액 결제| HELD
+    PAY -->|3분 안에 승인을 요청해 승인됨| HELD
+    HELD -->|QR 스캔| UNLOCK
+    UNLOCK -->|풀림| USING
+    USING -->|자전거를 잠금| RETURN
+    RETURN -->|추가 요금 없음| DONE
+    RETURN -->|추가 요금 있음| DUE
+    DUE -->|추가 요금 결제| DONE
+    PAY -->|3분 지남 또는 취소 - 승인 요청 중이면 1분 더 기다림| EXPIRED
+    HELD -->|5분 지남 또는 취소| EXPIRED
+    EXPIRED -.->|결제가 뒤늦게 승인됨| REFUNDING
+    UNLOCK -->|풀리지 않음| REFUNDING
+    DONE -.->|고장 신고를 운영자가 인정| REFUNDING
+    DUE -.->|고장 신고를 운영자가 인정| REFUNDING
+    REFUNDING -->|PG에서 취소 확인| REFUNDED
+
+    classDef added stroke:#e07a00,stroke-width:3px
+    classDef changed stroke:#e07a00,stroke-width:3px,stroke-dasharray:6 3
+    class PAY changed`,
+notes: `<div><h3>읽는 법</h3><ul>
+<li><strong>주황 점선 테두리</strong>: Stage 4에서 바뀐 상태. 상태의 개수는 그대로 10개다.</li>
+<li><strong>둥근 상자</strong>: 시작과 끝. <strong>네모 상자</strong>: 아직 할 일이 남은 상태.</li>
+<li><strong>실선</strong>: 보통의 흐름. <strong>점선</strong>: 끝난 뒤에 드물게 일어나는 일.</li></ul>
+<h3>외부 응답을 기다리는 상태</h3><dl>
+<dt>결제 확인 중</dt><dd>이용자가 카드 인증을 마치기를 최대 3분 기다린다. 승인을 요청했다면 결과를 최대 1분 더 기다린다.</dd>
+<dt>해제 요청 중</dt><dd>제조사의 해제 결과를 기다린다. 오지 않으면 시스템이 조회한다.</dd>
+<dt>반납 처리 중</dt><dd>제조사에 잠근 시각을 다시 확인하고 요금을 확정한다.</dd>
+<dt>결제 취소 중</dt><dd>PG의 취소 결과를 기다린다. 실패하면 먼저 조회한 뒤 다시 시도한다.</dd></dl></div>
+<div><h3>끝날 때 이용자가 내는 돈</h3><dl>
+<dt>정산 완료</dt><dd>30분 요금과 추가 요금.</dd>
+<dt>취소 · 만료</dt><dd>0원. 예약한 뒤라면 낸 금액을 모두 적립한다.</dd>
+<dt>결제 취소됨</dt><dd>0원. 카드는 결제를 취소하고 적립금은 되돌린다.</dd></dl>
+<h3>지키는 원칙</h3><ul>
+<li><strong>한 번에 한 단계</strong>: "지금 이 상태일 때만 다음으로" 바꾸므로 두 요청이 겹쳐도 하나만 성공한다 (AD-I001).</li>
+<li><strong>잠겨 있다고 확인한 뒤에만 결제 취소</strong>: 응답이 없다고 바로 취소하면, 늦게 풀린 자전거를 공짜로 탈 수 있다 (AD-I002).</li></ul></div>`
+},
+{
+id: "utility-tree",
+num: "그림 10",
+title: "유틸리티 트리",
+stage: "Stage 4 경량 ATAM",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph LR
+    U(["유틸리티"])
+
+    U --> I["정합성"]
+    U --> S["보안"]
+    U --> P["성능"]
+    U --> A["가용성"]
+    U --> M["변경용이성"]
+    U --> E["사용편의성"]
+
+    I --> I1["금액 정확성"]
+    I --> I2["예약 정확성"]
+    S --> S1["침입 차단"]
+    S --> S2["유출 추적"]
+    P --> P1["탐색 속도"]
+    P --> P2["잠금 해제 속도"]
+    A --> A1["고장 복구"]
+    A --> A2["외부 장애 격리"]
+    M --> M1["연동 교체"]
+    M --> M2["환경 이전"]
+    M --> M3["요금 변경"]
+    E --> E1["예약 편의"]
+
+    I1 --> I002["AD-I002 (H,H) 결제가 늦거나 끊겨도 금액이 일치"]
+    I2 --> I001["AD-I001 (H,M) 동시에 예약해도 한 명만 성공"]
+    S1 --> S001["AD-S001 (H,M) 가짜 통보와 관리자 침입을 거부"]
+    S2 --> S002["AD-S002 (H,L) 72시간 이내 유출 범위 파악"]
+    P1 --> P001["AD-P001 (H,M) 500명이 찾아도 1초 응답, 5초 반영"]
+    P2 --> P002["AD-P002 (M,M) QR을 찍으면 5초 이내 해제"]
+    A1 --> A001["AD-A001 (H,H) 앱 1분, 서버 2시간 이내 복구"]
+    A2 --> A002["AD-A002 (H,M) 제조사 · PG 장애 시 1분 이내 예약 차단"]
+    M1 --> M001["AD-M001 (M,M) 핵심 로직 0줄 수정으로 연동 교체"]
+    M2 --> M002["AD-M002 (M,M) 코드 수정 없이 AWS로 이전"]
+    M3 --> M003["AD-M003 (M,L) 10초 이내 요금 규칙 반영"]
+    E1 --> U001["AD-U001 (M,L) 30초, 3단계 이내 예약"]
+
+    classDef hh stroke:#e07a00,stroke-width:4px
+    classDef hm stroke:#e07a00,stroke-width:2px,stroke-dasharray:5 3
+    class I002,A001 hh
+    class I001,S001,P001,A002 hm`,
+notes: `<div><h3>읽는 법</h3><ul>
+<li><strong>왼쪽에서 오른쪽으로</strong>: 유틸리티 → 품질 속성 → 세부 속성 → 시나리오.</li>
+<li><strong>괄호 안</strong>: (비즈니스 중요성, 구현 난이도). H는 높음, M은 중간, L은 낮음.</li>
+<li><strong>주황 실선</strong>: (H,H) 가장 먼저 분석. <strong>주황 점선</strong>: (H,M) 그다음 분석.</li></ul></div>
+<div><h3>평가 기준</h3><dl>
+<dt>중요성 H</dt><dd>P0이거나 오픈 조건에 들어 있거나, 장애가 나면 새 예약이 멈춘다.</dd>
+<dt>난이도 H</dt><dd>외부 시스템이나 서버 1대라는 한계와 부딪혀 여러 대책이 함께 필요하다.</dd></dl></div>`
+},
+{
+id: "i002-payment",
+num: "그림 11",
+title: "AD-I002 대안: 결제 흐름",
+stage: "Stage 4 경량 ATAM",
+status: "ok",
+statusText: "확정",
+code: `sequenceDiagram
+    autonumber
+    actor U as 이용자
+    participant S as 시스템
+    participant PG as PG
+
+    Note over U,PG: 예약과 결제
+    U->>S: 예약 요청
+    S->>S: 자전거를 3분간 잡아 둠
+    S-->>U: 결제창 열기
+    U->>PG: 카드 인증 - 아직 돈은 빠져나가지 않음
+    PG-->>U: 인증 완료
+    U->>S: 인증 결과 전달
+    alt 3분 안이고 예약이 유효함
+        S->>PG: 승인 요청
+        PG-->>S: 승인됨 - 이때 돈이 빠져나감
+        S-->>U: 예약 완료
+    else 3분이 지남
+        S-->>U: 예약 만료 - 승인을 요청하지 않아 돈이 빠져나가지 않음
+    end
+
+    Note over U,PG: 안전망 - 어긋난 건 찾기
+    loop 1분마다
+        S->>PG: 응답을 기다리는 건 조회
+        PG-->>S: 결제 상태
+    end
+    loop 3분마다
+        S->>PG: 최근 거래 목록 조회
+        PG-->>S: 거래 목록
+        S->>S: 원장과 대조
+    end`,
+notes: `<div><h3>현재와 달라진 것</h3><ul>
+<li><strong>7번 승인 요청</strong>: 현재는 이용자가 결제창을 마치면 PG가 바로 승인한다. 대안은 시스템이 예약을 확인한 뒤 승인을 요청한다.</li>
+<li><strong>13 ~ 15번 거래 목록 대조</strong>: 시스템이 모르는 결제까지 찾아낸다.</li></ul></div>
+<div><h3>바뀌지 않는 것</h3><ul>
+<li>새로 추가되는 구성 요소는 없다. 정산, PG 어댑터, 주기 작업의 동작만 바뀐다.</li></ul></div>`
+},
+{
+id: "a001-recovery",
+num: "그림 12",
+title: "AD-A001 대안: 고장 복구",
+stage: "Stage 4 경량 ATAM",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph LR
+    USERS(["이용자 브라우저"])
+    MON["외부 감시 서비스"]
+    OP(["운영자"])
+
+    subgraph SRV["교내 서버 1대"]
+        SUP["프로세스 감시"]
+        APP["애플리케이션"]
+        DB[("DB")]
+    end
+
+    subgraph AWS["AWS"]
+        BAK[("암호화한 백업")]
+        TMP["임시 서버 - 고장 났을 때만"]
+    end
+
+    OUT(["PG · 제조사"])
+
+    USERS -->|평소| APP
+    USERS -.->|고장 나면 도메인 전환| TMP
+    SUP -->|응답 확인, 1분 이내 재시작| APP
+    APP --> DB
+    APP -->|20초마다 연결 확인| OUT
+    DB -->|1분마다 복사| BAK
+    BAK -.->|2시간 이내 복구| TMP
+    MON -->|응답 확인| APP
+    MON -.->|멈추면 알림| OP
+    OP -.->|임시 서버 열기| TMP
+
+    classDef changed stroke:#e07a00,stroke-width:3px
+    class MON,BAK,TMP changed`,
+notes: `<div><h3>읽는 법</h3><ul>
+<li><strong>실선</strong>: 평소에 계속 하는 일. <strong>점선</strong>: 고장 났을 때만 하는 일.</li>
+<li><strong>주황 테두리</strong>: 대안에서 추가하거나 바꾼 것.</li></ul></div>
+<div><h3>멈추는 종류별 대응</h3><dl>
+<dt>앱이 멈춤</dt><dd>프로세스 감시가 1분 이내에 다시 시작한다.</dd>
+<dt>서버가 고장 남</dt><dd>외부 감시가 운영자에게 알리고, 운영자가 AWS에 임시 서버를 열어 2시간 이내에 복구한다.</dd>
+<dt>PG나 제조사가 멈춤</dt><dd>20초마다 확인해 2번 연속 실패하면 새 예약을 막는다.</dd></dl></div>`
+},
+{
+id: "s001-defense",
+num: "그림 13",
+title: "AD-S001 대안: 방어선",
+stage: "Stage 4 경량 ATAM",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph LR
+    ATT(["공격자"])
+    OP(["운영자 - 허용된 PC 또는 VPN"])
+
+    subgraph SRV["교내 서버 1대"]
+        SFW["서버 방화벽 - 허용 목록"]
+        subgraph APP["애플리케이션 1개"]
+            HOOK["외부 통보 수신 경계 - 서명 검증"]
+            PUB["공개 리스너 - 본인 확인 · 요청 수 제한"]
+            ADM["관리자 리스너 - 휴대폰 인증"]
+            CORE["도메인 코어 - 다시 조회한 뒤 확정"]
+        end
+        AUD[("감사 기록")]
+    end
+
+    PGV(["PG · 제조사"])
+    BAK[("AWS 백업 - 서버에서 삭제 불가")]
+
+    ATT -.->|가짜 통보| HOOK
+    ATT -.->|남의 예약 조작| PUB
+    ATT -.->|관리자 침입| SFW
+    OP -->|관리자 화면| SFW
+    SFW -->|허용 목록만| ADM
+    HOOK --> CORE
+    PUB --> CORE
+    ADM --> CORE
+    CORE -->|사실인지 조회| PGV
+    APP -->|조회 · 거부 기록| AUD
+    AUD -->|1분마다 복사| BAK
+
+    classDef changed stroke:#e07a00,stroke-width:3px
+    class PUB,ADM,AUD,BAK changed`,
+notes: `<div><h3>공격별 방어선</h3><dl>
+<dt>가짜 통보</dt><dd>서명을 검증하고, 통과해도 PG나 제조사에 다시 물어본 뒤에만 상태를 바꾼다.</dd>
+<dt>남의 예약 조작</dt><dd>예약, 결제, 잠금 해제, 취소 요청마다 본인 것인지 확인한다.</dd>
+<dt>관리자 침입</dt><dd>방화벽이 허용된 PC와 운영자 전용 VPN만 통과시키고, 휴대폰 인증을 한 번 더 거친다.</dd>
+<dt>흔적 지우기</dt><dd>감사 기록을 AWS에 복사한다. 서버가 뚫려도 복사본은 지울 수 없다.</dd></dl></div>
+<div><h3>읽는 법</h3><ul>
+<li><strong>점선</strong>: 공격. <strong>실선</strong>: 정상 흐름.</li>
+<li><strong>주황 테두리</strong>: 대안에서 강화한 곳.</li></ul></div>`
+},
+{
+id: "p001-speed",
+num: "그림 14",
+title: "AD-P001 대안: 탐색 속도",
+stage: "Stage 4 경량 ATAM",
+status: "ok",
+statusText: "확정",
+code: `---
+config:
+  look: classic
+  layout: dagre
+---
+graph LR
+    subgraph BR["이용자 브라우저 500명"]
+        POLL["3초마다 목록 요청 - 간격을 조금씩 다르게"]
+        MAP["저장해 둔 지도 이미지 - 300KB 이하"]
+    end
+
+    subgraph SRV["교내 서버 1대"]
+        PROXY["리버스 프록시 - 압축"]
+        subgraph APP["애플리케이션 1개"]
+            PUB["공개 리스너"]
+            DISC["탐색 - 메모리의 자전거 목록"]
+            RENT["대여 · 정산 - 기다려도 다른 요청을 막지 않음"]
+        end
+        DB[("DB")]
+    end
+
+    OUT(["PG · 제조사"])
+
+    POLL -->|초당 약 170건| PROXY
+    MAP -.->|첫 접속에만 받기| PROXY
+    PROXY --> PUB
+    PUB -->|목록 읽기| DISC
+    PUB -->|예약 · 결제| RENT
+    RENT -->|바뀌면 바로 갱신| DISC
+    RENT --> DB
+    RENT -->|응답 대기| OUT
+
+    classDef changed stroke:#e07a00,stroke-width:3px
+    class POLL,MAP,PROXY,RENT changed`,
+notes: `<div><h3>빠른 이유</h3><ul>
+<li><strong>목록 요청은 DB와 외부를 거치지 않는다.</strong> 탐색이 메모리에 든 목록 하나를 모두에게 보낸다.</li>
+<li><strong>지도는 한 번만 받는다.</strong> 두 번째부터는 브라우저에 저장해 둔 것을 쓴다.</li>
+<li><strong>예약과 결제가 느려도 목록은 빠르다.</strong> PG나 제조사를 기다리는 동안 다른 요청을 막지 않는다.</li></ul></div>
+<div><h3>읽는 법</h3><ul>
+<li><strong>실선</strong>: 계속 일어나는 일. <strong>점선</strong>: 첫 접속에만 일어나는 일.</li>
+<li><strong>주황 테두리</strong>: 대안에서 추가하거나 바꾼 것.</li></ul></div>`
+},
+{
+id: "i001-booking",
+num: "그림 15",
+title: "AD-I001 대안: 중복 예약 방지",
+stage: "Stage 4 경량 ATAM",
+status: "ok",
+statusText: "확정",
+code: `sequenceDiagram
+    autonumber
+    actor A as 이용자 A
+    actor B as 이용자 B
+    participant S as 시스템
+    participant DB as DB
+
+    Note over A,DB: 두 사람이 같은 자전거를 동시에 예약
+    A->>S: 3번 자전거 예약
+    B->>S: 3번 자전거 예약
+    S->>DB: A의 예약 기록
+    DB-->>S: 성공
+    S->>DB: B의 예약 기록
+    DB-->>S: 거부 - 자전거당 하나
+    S-->>A: 결제창 열기
+    S-->>B: 다른 자전거를 고르세요
+
+    Note over A,DB: 한 사람이 다른 휴대폰으로 한 대 더 예약
+    A->>S: 7번 자전거 예약
+    S->>DB: A의 예약 기록
+    DB-->>S: 거부 - 사람당 하나
+    S-->>A: 이미 예약한 자전거가 있습니다`,
+notes: `<div><h3>핵심</h3><ul>
+<li><strong>6번 자전거당 하나</strong>: 같은 자전거에 진행 중인 이용 건이 있으면 DB가 거부한다.</li>
+<li><strong>11번 사람당 하나</strong>: 같은 사람에게 진행 중인 이용 건이 있으면 DB가 거부한다. 현재 설계에 없던 장치다.</li></ul></div>
+<div><h3>DB에서 막는 이유</h3><ul>
+<li>앱이 재시작되거나 서버가 늘어나도 규칙이 유지된다.</li>
+<li>아주 짧은 시간에 요청이 겹쳐도 DB는 하나만 받아들인다.</li></ul></div>`
+}
+];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+$("#nav").innerHTML = D.map(d => `<a href="#${d.id}">${esc(d.num)} ${esc(d.title.split(" (")[0])}</a>`).join("");
+$("#plates").innerHTML = D.map(d => `
+<section class="band plate" id="${d.id}"><div class="wrap">
+  <div class="head">
+    <h2><span class="fignum">${esc(d.num)}</span>${esc(d.title)}</h2>
+    <span class="meta">${esc(d.stage)}<span class="chip ${d.status}">${esc(d.statusText)}</span></span>
+  </div>
+  <div class="tools">
+    <a class="btn pri" id="live-${d.id}" href="https://mermaid.live/edit">Mermaid Live에서 열기</a>
+    <button class="btn" type="button" id="copy-${d.id}">코드 복사</button>
+    <button class="btn" type="button" id="code-${d.id}" aria-expanded="false">코드 보기</button>
+    <button class="btn" type="button" id="size-${d.id}" aria-pressed="false">실제 크기로 보기</button>
+    <span class="msg" id="msg-${d.id}" role="status"></span>
+  </div>
+  <div class="fig" id="fig-${d.id}" role="img" aria-label="${esc(d.title)}"><p class="meta">다이어그램을 그리는 중입니다.</p></div>
+  <pre id="pre-${d.id}" hidden></pre>
+  <div class="notes">${d.notes}</div>
+</div></section>`).join("");
+
+const toB64Url = u8 => {
+  let s = "";
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+const liveUrl = code => {
+  const state = JSON.stringify({code, mermaid: JSON.stringify({theme: "default"}, null, 2), autoSync: true, updateDiagram: true});
+  const data = window.pako.deflate(new TextEncoder().encode(state), {level: 9});
+  return "https://mermaid.live/edit#pako:" + toB64Url(data);
+};
+
+for (const d of D) {
+  const pre = $("#pre-" + d.id), msg = $("#msg-" + d.id), fig = $("#fig-" + d.id);
+  pre.textContent = d.code;
+  $("#copy-" + d.id).addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(d.code); msg.textContent = "복사했습니다. Mermaid 편집기에 붙여 넣으세요."; }
+    catch (e) {
+      pre.hidden = false; $("#code-" + d.id).setAttribute("aria-expanded", "true"); $("#code-" + d.id).textContent = "코드 숨기기";
+      const r = document.createRange(); r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      msg.textContent = "자동 복사가 막혀 코드를 선택해 두었습니다. Ctrl+C 또는 Cmd+C로 복사하세요.";
+    }
+  });
+  $("#code-" + d.id).addEventListener("click", e => {
+    pre.hidden = !pre.hidden;
+    e.currentTarget.setAttribute("aria-expanded", String(!pre.hidden));
+    e.currentTarget.textContent = pre.hidden ? "코드 보기" : "코드 숨기기";
+  });
+  $("#size-" + d.id).addEventListener("click", e => {
+    const on = fig.classList.toggle("full");
+    e.currentTarget.setAttribute("aria-pressed", String(on));
+    e.currentTarget.textContent = on ? "화면에 맞추기" : "실제 크기로 보기";
+    sizeSvg(fig);
+  });
+}
+
+function sizeSvg(fig) {
+  const svg = fig.querySelector("svg"); if (!svg) return;
+  const vb = svg.viewBox && svg.viewBox.baseVal;
+  if (fig.classList.contains("full") && vb && vb.width) { svg.style.width = vb.width + "px"; }
+  else { svg.style.width = "100%"; }
+}
+
+const isDark = () => {
+  const t = document.documentElement.getAttribute("data-theme");
+  if (t === "dark") return true; if (t === "light") return false;
+  return matchMedia("(prefers-color-scheme: dark)").matches;
+};
+const vars = dark => dark
+  ? {background:"#0a0d18",primaryColor:"#16203f",primaryBorderColor:"#6f8cff",primaryTextColor:"#e6eaff",secondaryColor:"#121a36",tertiaryColor:"#121a36",lineColor:"#9aa6cc",textColor:"#e6eaff",clusterBkg:"#0f1530",clusterBorder:"#33407a",edgeLabelBackground:"#0a0d18",fontFamily:"Inter, Noto Sans KR, sans-serif",fontSize:"14px"}
+  : {background:"#eef2ff",primaryColor:"#ffffff",primaryBorderColor:"#1240e0",primaryTextColor:"#10142a",secondaryColor:"#eef2ff",tertiaryColor:"#ffffff",lineColor:"#3a4466",textColor:"#10142a",clusterBkg:"#f7f9ff",clusterBorder:"#9fb0ea",edgeLabelBackground:"#eef2ff",fontFamily:"Inter, Noto Sans KR, sans-serif",fontSize:"14px"};
+
+let seq = 0, lastDark = null;
+async function renderAll() {
+  if (!window.mermaid) { for (const d of D) $("#fig-" + d.id).innerHTML = '<p class="err">Mermaid 렌더러를 불러오지 못했습니다. "Mermaid Live에서 열기"나 "코드 복사"를 이용해 주세요.</p>'; return; }
+  const dark = isDark(); lastDark = dark;
+  window.mermaid.initialize({startOnLoad: false, securityLevel: "strict", theme: "base", themeVariables: vars(dark), flowchart: {curve: "basis"}});
+  for (const d of D) {
+    const fig = $("#fig-" + d.id);
+    try { const out = await window.mermaid.render("m" + d.id + (seq++), d.code); fig.innerHTML = out.svg; sizeSvg(fig); }
+    catch (e) { fig.innerHTML = '<p class="err">이 다이어그램을 그리지 못했습니다: ' + esc(e && e.message ? e.message : e) + '</p>'; }
+  }
+}
+const rerender = () => { if (isDark() !== lastDark) renderAll(); };
+const themeObs = new MutationObserver(rerender);
+themeObs.observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rerender);
+window.startDiagrams = () => {
+  for (const d of D) {
+    try { if (!window.pako) throw new Error("pako"); $("#live-" + d.id).href = liveUrl(d.code); }
+    catch (e) { $("#msg-" + d.id).textContent = "Live 링크를 만들지 못했습니다. 코드 복사를 이용해 주세요."; }
+  }
+  const text = D.map(d => d.code).join("");
+  const fonts = document.fonts && document.fonts.load
+    ? Promise.all(['14px Inter', '14px "Noto Sans KR"', '600 14px Inter', '600 14px "Noto Sans KR"'].map(f => document.fonts.load(f, text))).catch(() => {})
+    : Promise.resolve();
+  Promise.race([fonts, new Promise(r => setTimeout(r, 4000))]).then(renderAll);
+};
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+{
+  if (window.startDiagrams) window.startDiagrams();
+}
+</script>
+</body>
+</html>

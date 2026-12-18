@@ -1,0 +1,11 @@
+# DB 전체를 백업 저장소에 올린다 (9-3). install.sh 가 둔다. 그 사이의 바뀐 기록은 PostgreSQL 이 50초 안에 올린다.
+[Unit]
+Description=캠퍼스 이동수단 DB 기본 백업
+After=postgresql@18-main.service
+ConditionPathExists=!/var/lib/campusmobility/standby
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/campusmobility-backup base-backup
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,6 @@
+package: admin
+output: internal/entry/admin/api.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true

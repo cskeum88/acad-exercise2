@@ -1,0 +1,47 @@
+/* 자전거 QR 찍기: 카드 안의 카메라 화면 */
+.scan {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.scan:focus {
+  outline: none;
+}
+.scan:focus-visible {
+  outline: 2px solid #17211c;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.scan-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+.scan-view {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #17211c;
+}
+.scan-view video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 맞추는 네모. 바깥은 큰 그림자로 어둡게 한다 */
+.scan-frame {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid #fff;
+  border-radius: 16px;
+  box-shadow: 0 0 0 400px rgba(23, 33, 28, 0.45);
+}
+.scan-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fbeae6;
+  color: #8a1c12;
+  font-size: 14px;
+  line-height: 1.6;
+}

@@ -1,0 +1,10 @@
+{
+  "bike": {
+    "baseMinutes": 30,
+    "baseKrw": 1000,
+    "unitMinutes": 10,
+    "unitKrw": 300,
+    "maxKrw": 20000,
+    "holdMinutes": 5
+  }
+}

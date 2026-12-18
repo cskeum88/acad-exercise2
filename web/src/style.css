@@ -1,0 +1,473 @@
+/* 디자인: 캠퍼스 자전거 이용자 화면 (Design 캔버스). 바탕 #F4F6F3, 글자 #17211C, 강조 #17784A */
+:root {
+  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  color: #17211c;
+  background: #f4f6f3;
+}
+body {
+  margin: 0;
+}
+p {
+  margin: 0;
+}
+.app {
+  max-width: 430px;
+  min-height: 100vh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 로그인 */
+.login {
+  justify-content: space-between;
+  padding: 72px 28px 40px;
+  box-sizing: border-box;
+}
+.login-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.brand-icon {
+  color: #17784a;
+}
+.login h1 {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.25;
+}
+.login-hero p {
+  font-size: 16px;
+  line-height: 1.6;
+  color: #4f5b53;
+}
+.login-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 버튼 */
+button,
+a.button {
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  min-height: 52px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 12px;
+  background: #17784a;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+button:hover,
+a.button:hover {
+  background: #0f5634;
+}
+button.secondary {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  background: #fff;
+  color: #17211c;
+  border: 1px solid #cad3cc;
+}
+button.secondary:hover {
+  background: #eef1ee;
+}
+button.link {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 500;
+  background: none;
+  color: #17784a;
+}
+button.danger {
+  background: #9a4a08;
+}
+button.danger:hover {
+  background: #7a3a06;
+}
+button:disabled {
+  background: #c5ccc7;
+  color: #fff;
+  cursor: default;
+}
+
+/* 윗줄 */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 56px;
+  padding: 0 16px;
+  background: #fff;
+  border-bottom: 1px solid #dde3de;
+}
+.brand {
+  font-size: 17px;
+  font-weight: 700;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: #4f5b53;
+}
+/* 적립금 잔액 (/api/v1/me creditBalanceKrw) */
+.credit {
+  margin-right: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e6f2ea;
+  color: #0f5634;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.message {
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fbeae6;
+  color: #8a1c12;
+  font-size: 14px;
+}
+/* 오류가 아닌 알림 (role="status"): 적립·예약 결과는 초록, 만료는 주황 */
+.message.ok {
+  background: #e6f2ea;
+  color: #0f5634;
+}
+.message.warn {
+  background: #fdf1e4;
+  color: #9a4a08;
+}
+.login .message {
+  margin: 0;
+}
+.hint {
+  font-size: 13px;
+  color: #5b675f;
+}
+.hint.center {
+  text-align: center;
+}
+.sub {
+  font-size: 13px;
+  color: #5b675f;
+  font-weight: 400;
+}
+.body {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #3d4842;
+}
+.warn-text {
+  font-size: 15px;
+  font-weight: 500;
+  color: #9a4a08;
+}
+
+/* 지도 */
+.find,
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 24px;
+}
+.map {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  aspect-ratio: 800 / 560;
+  background: #dcebd9;
+}
+.map img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  background: #17784a;
+  color: #fff;
+}
+.marker.on {
+  width: 38px;
+  height: 38px;
+  background: #17211c;
+}
+.marker:disabled {
+  background: #17211c;
+  color: #fff;
+}
+/* 내 위치: 자전거 표시를 누르는 데 방해되지 않게 누름을 통과시킨다 */
+.me {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: #1f5fbf;
+  box-shadow: 0 0 0 6px rgba(31, 95, 191, 0.25);
+  pointer-events: none;
+}
+.my-place {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.my-place-on {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.my-place-on .link {
+  flex: none;
+}
+.warn-text.small {
+  font-size: 13px;
+}
+.message.far {
+  margin: 0;
+}
+
+/* 카드 */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #dde3de;
+  border-radius: 16px;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.title {
+  font-size: 20px;
+  font-weight: 700;
+}
+.chip {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #17784a;
+  color: #17784a;
+  white-space: nowrap;
+}
+.chip.warn {
+  border-color: #9a4a08;
+  color: #9a4a08;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 15px;
+}
+.row.total {
+  padding-top: 12px;
+  border-top: 1px solid #dde3de;
+  font-weight: 700;
+  font-size: 16px;
+}
+.row.part {
+  padding-left: 12px;
+  font-size: 14px;
+}
+.battery {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.battery .row {
+  font-size: 14px;
+  color: #4f5b53;
+}
+.meter {
+  height: 8px;
+  border-radius: 4px;
+  background: #e6ebe7;
+  overflow: hidden;
+}
+.meter div {
+  height: 100%;
+  background: #17784a;
+}
+.meter div.low {
+  background: #b8580a;
+}
+.bike-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bike-row {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 56px;
+  font-size: 15px;
+  font-weight: 400;
+  background: #fff;
+  color: #17211c;
+  border: 1px solid #dde3de;
+}
+.bike-row:hover {
+  background: #eef1ee;
+}
+
+/* 진행 단계 */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #5b675f;
+}
+.steps .bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: #d3dad5;
+}
+.steps .done {
+  color: #17211c;
+}
+.steps .done .bar {
+  background: #17784a;
+}
+.steps .now {
+  color: #17211c;
+  font-weight: 700;
+}
+.steps .now .bar {
+  background: #17211c;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.checkout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px dashed #aeb8b1;
+  border-radius: 12px;
+}
+.mock {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9a4a08;
+}
+.ride {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.ride .right {
+  text-align: right;
+}
+.big {
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mid {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.waiting {
+  padding: 8px 0;
+}
+
+/* 예약 5분 남은 시간 */
+.countdown {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+/* 예약 취소 확인: 창을 띄우지 않고 카드 안에서 묻는다 */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px solid #9a4a08;
+  border-radius: 12px;
+  background: #fffaf4;
+}
+.confirm:focus {
+  outline: none;
+}
+.confirm:focus-visible {
+  outline: 2px solid #17211c;
+  outline-offset: 2px;
+}
+.confirm-q {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* 영수증: 요금 아래의 계산 설명 (기본 30분 1,000원 + 추가 10분 × 2 = 600원) */
+.fare-note {
+  margin-top: -6px;
+  padding-left: 12px;
+}
+
+/* 모의 장애 시험 (모의 연동에서만): 접어 두고 눈에 띄지 않게 */
+.mock-outage summary {
+  padding: 12px 0;
+  font-size: 13px;
+  color: #5b675f;
+  cursor: pointer;
+}
+.mock-outage-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

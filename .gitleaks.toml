@@ -1,0 +1,26 @@
+# 비밀값 유출 검사 설정 (gitleaks, `make secrets`)
+#
+# 출처: docs/implementation-plan.md 2장 1단계 "비밀값 유출 검사(gitleaks)", Phase 1-A 완료 기준 5
+#       ("비밀값 유출 0건"), docs/validation-report.md 6장, docs/architecture.md 9장.
+# 규칙은 gitleaks 기본 규칙을 그대로 쓴다. 여기서는 검사하지 않을 경로만 정한다.
+#
+# 찾은 것을 허용 목록에 넣지 않는다. 비밀값이 나오면 지우고(필요하면 키를 바꾸고) 보고한다.
+# 개발용 DB 비밀번호 `campus-dev-only` (docker-compose.yml, Makefile)는 기본 규칙에 걸리지 않아
+# 허용 목록에 넣지 않았다.
+
+title = "campusmobility gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "저장소에 올라가지 않는 생성물과 내려받은 의존성 (.gitignore 와 같은 목록)"
+paths = [
+  '''(^|/)web/node_modules/''',  # npm 의존성
+  '''(^|/)web/dist/''',          # 화면 빌드 결과
+  '''(^|/)web/coverage/''',      # 화면 커버리지 보고서
+  '''(^|/)bin/''',               # Go 빌드 결과
+  '''(^|/)release/''',           # 서버에 올릴 묶음 (make release, deploy/ 의 복사본)
+  '''(^|/)coverage[^/]*\.out$''', # Go 커버리지 (coverage.out, coverage.nogen.out)
+  '''(^|/)\.DS_Store$''',        # macOS Finder 메타데이터
+]

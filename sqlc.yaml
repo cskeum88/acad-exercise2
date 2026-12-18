@@ -1,0 +1,38 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: db/migrations
+    queries: [db/queries/store.sql, db/queries/admin.sql, db/queries/feerule.sql, db/queries/bike_status.sql, db/queries/login_attempts.sql, db/queries/alerts.sql, db/queries/consents.sql, db/queries/fault_reports.sql]
+    gen:
+      go: &gocfg
+        package: store
+        out: internal/shared/store
+        output_files_suffix: .gen
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true
+  - engine: postgresql
+    schema: db/migrations
+    queries: [db/queries/ledger.sql, db/queries/reconcile.sql]
+    gen:
+      go:
+        <<: *gocfg
+        package: ledger
+        out: internal/shared/store/ledger
+  - engine: postgresql
+    schema: db/migrations
+    queries: db/queries/audit.sql
+    gen:
+      go:
+        <<: *gocfg
+        package: auditlog
+        out: internal/shared/store/auditlog

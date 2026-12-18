@@ -1,0 +1,147 @@
+# 의존 규칙 검사 설정 (go-arch-lint, `make arch`)
+#
+# 출처: docs/architecture.md 5.3 의존 규칙(R1~R5), docs/implementation-plan.md 4장 표.
+# 패키지 배치: docs/implementation-plan.md 3.8.
+# 이 파일에는 위 표에 있는 규칙만 둔다. 규칙을 추가하려면 architecture.md 5.3에 먼저 적고,
+# 이 파일을 고친 뒤 `make arch-canary` 를 다시 돌린다.
+#
+# 읽는 법
+# - go-arch-lint는 "허용 목록" 방식이다. 금지 규칙(R1~R5)을 허용 목록으로 옮기려고
+#   컴포넌트를 두 무리로 나눴다.
+#   1) 어떤 규칙도 import를 막지 않는 대상 → commonComponents (누구나 import 가능)
+#   2) R1~R5 중 하나라도 import를 막는 대상 → adapter, wiring, port, store(auditlog 포함), ledger, ops, rental
+#      각 컴포넌트의 mayDependOn 에는 2)에서 그 컴포넌트에 금지되지 않은 것만 적는다.
+#      billing 은 1)에 속하지만 카나리아를 위해 2)처럼 각 mayDependOn 에 적는다.
+#   따라서 mayDependOn 에서 빠진 항목 하나하나가 R1~R5 중 하나에 대응한다 (주석에 출처).
+# - import 관계만 본다 (deepScan 끔). deepScan을 켜면 조립(wiring)이 어댑터를 도메인 생성자에
+#   넘기는 것(account.New(모의 인증), billing.New(모의 PG))까지 위반으로 센다. 그것은
+#   포트-어댑터 구조가 의도한 주입이고 R1은 import 규칙이므로 끈다.
+# - _test.go 파일은 검사하지 않는다. 테스트 파일은 다른 패키지가 import할 수 없어
+#   모듈 사이 의존(Module 뷰)을 만들지 않는다 (`go list` 의 Imports 와 같은 기준).
+# - 외부 라이브러리 import는 규칙 대상이 아니다 (depOnAnyVendor).
+# - 어느 컴포넌트에도 속하지 않는 .go 파일이 생기면 검사가 실패한다. 새 패키지는
+#   implementation-plan.md 3.8 표와 이 파일의 components 에 함께 넣는다.
+
+version: 3
+workdir: .
+
+allow:
+  depOnAnyVendor: true
+  deepScan: false
+  # 아직 없는 패키지(ops, admin, audit)를 미리 선언해 두기 위해 켠다.
+  # 디렉터리가 생기면 그때부터 아래 규칙이 그대로 적용된다.
+  ignoreNotFoundComponents: true
+
+exclude:
+  - web/node_modules
+  - web/dist
+  - web/coverage
+  - bin
+
+excludeFiles:
+  - "_test\\.go$"
+
+components:
+  # 실행 진입점과 조립
+  cmd:            { in: cmd/** }
+  wiring:         { in: internal/wiring/** }
+
+  # 진입 계층
+  entry_public:   { in: internal/entry/public/** }
+  entry_hooks:    { in: internal/entry/hooks/** }
+  entry_admin:    { in: internal/entry/admin/** }   # 6단계에서 생김
+  entry_jobs:     { in: internal/entry/jobs/** }
+
+  # 도메인 코어 - 도메인 모듈과 포트
+  rental:         { in: internal/domain/rental/** }
+  billing:        { in: internal/domain/billing/** }
+  discovery:      { in: internal/domain/discovery/** }
+  account:        { in: internal/domain/account/** }
+  ops:            { in: internal/domain/ops/** }    # 6단계에서 생김
+  port:           { in: internal/port/** }
+
+  # 외부 연동 계층 - 어댑터 (pg, vendor, schoolauth, clock)
+  adapter:        { in: internal/adapter/** }
+
+  # 공통 기반
+  store:          { in: internal/shared/store }     # ledger 는 따로 (R4)
+  ledger:         { in: internal/shared/store/ledger/** }
+  auditlog:       { in: internal/shared/store/auditlog/** }  # 감사 기록 표 쿼리 (저장소의 일부, 1단계)
+  feerule:        { in: internal/shared/feerule/** }
+  hooksig:        { in: internal/shared/hooksig/** }
+  audit:          { in: internal/shared/audit/** }  # 1단계에서 생김
+  totp:           { in: internal/shared/totp/** }   # 관리자 인증 앱 확인 (6단계)
+
+  # Module 뷰 밖: 테스트 지원과 내장 파일
+  testkit:        { in: internal/testkit/** }
+  tests:          { in: test/** }
+  db:             { in: db }
+  web:            { in: web }
+
+
+# R1~R5 어느 것도 import를 막지 않는 대상. 누구나 import할 수 있다.
+# (billing 도 막는 규칙이 없지만 여기 두지 않고 각 mayDependOn 에 적는다.
+#  arch-canary 가 대여 → 정산 한 줄만 지워 위반을 만들 수 있게 하려는 것이다.)
+commonComponents:
+  - cmd
+  - entry_public
+  - entry_hooks
+  - entry_admin
+  - entry_jobs
+  - discovery
+  - account
+  - feerule
+  - hooksig
+  - totp
+  - audit     # R2의 예외: 진입 계층도 감사 기록은 부를 수 있다
+  - testkit
+  - tests
+  - db
+  - web
+
+deps:
+  # ── R1~R3·R5 를 받지 않는 컴포넌트: 원장만 빼고 모두 허용 ──
+  # ledger 없음: R4 금액과 원장은 정산 모듈만 쓴다 (architecture.md 5.3 R4, implementation-plan.md 4장)
+  cmd:      { mayDependOn: &all_but_ledger [adapter, wiring, port, store, auditlog, ops, rental, billing] }
+  wiring:   { mayDependOn: *all_but_ledger }
+  port:     { mayDependOn: *all_but_ledger }
+  adapter:  { mayDependOn: *all_but_ledger }
+  store:    { mayDependOn: *all_but_ledger }
+  feerule:  { mayDependOn: *all_but_ledger }
+  hooksig:  { mayDependOn: *all_but_ledger }
+  totp:     { mayDependOn: *all_but_ledger }
+  auditlog: { mayDependOn: *all_but_ledger }
+  audit:    { mayDependOn: *all_but_ledger }
+  testkit:  { mayDependOn: *all_but_ledger }
+  tests:    { mayDependOn: *all_but_ledger }
+  db:       { mayDependOn: *all_but_ledger }
+  web:      { mayDependOn: *all_but_ledger }
+  # 원장 패키지 자신(하위 패키지 포함)은 R4 대상이 아니다
+  ledger:   { mayDependOn: [adapter, wiring, port, store, auditlog, ops, rental, billing, ledger] }
+
+  # ── 진입 계층 ──
+  # port, adapter, store, auditlog 없음: R2 진입 계층은 도메인 모듈만 호출한다. 감사 기록은 예외 (architecture.md 5.3 R2, implementation-plan.md 4장)
+  # ledger 없음: R2(저장소 아래)·R4 (architecture.md 5.3 R2·R4, implementation-plan.md 4장)
+  # ops 없음(public, hooks): R3 공개 리스너와 외부 통보 수신 경계는 운영 모듈을 부르지 않는다 (architecture.md 5.3 R3, implementation-plan.md 4장)
+  entry_public: { mayDependOn: &entry_untrusted [wiring, rental, billing] }
+  entry_hooks:  { mayDependOn: *entry_untrusted }
+  entry_admin:  { mayDependOn: &entry_trusted [wiring, rental, billing, ops] }
+  entry_jobs:   { mayDependOn: *entry_trusted }
+
+  # ── 도메인 모듈 ──
+  # adapter, wiring 없음: R1 도메인 모듈은 어댑터·조립을 참조하지 않고 포트만 안다 (architecture.md 5.3 R1, implementation-plan.md 4장)
+  # ledger 없음(billing 제외): R4 (architecture.md 5.3 R4, implementation-plan.md 4장)
+  rental:
+    mayDependOn:
+      - port
+      - store
+      - auditlog
+      - ops
+      - rental
+      - billing   # 대여 → 정산 (실제로 있는 의존) #canary:rental->billing  make arch-canary 가 이 줄만 지워 위반이 잡히는지 본다
+  # rental 없음: R5 정산은 대여를 부르지 않는다 (architecture.md 5.3 R5, implementation-plan.md 4장)
+  # ledger 있음: R4 원장을 쓸 수 있는 유일한 모듈
+  billing:   { mayDependOn: [port, store, auditlog, ops, billing, ledger] }
+  discovery: { mayDependOn: &domain [port, store, auditlog, ops, rental, billing] }
+  account:   { mayDependOn: *domain }
+  ops:       { mayDependOn: *domain }

@@ -1,0 +1,15 @@
+# 운영 서버 표시 확인 (9-3). install.sh 가 둔다. 부팅할 때 앱보다 먼저, 그 뒤로는 1분마다(타이머) 돈다.
+# 저장소의 운영 서버 표시에 다른 서버가 적혀 있으면 앱을 끄고 마지막 기록을 올린 뒤 쉬는 서버가 된다.
+[Unit]
+Description=캠퍼스 이동수단 운영 서버 표시 확인
+After=network-online.target postgresql@18-main.service
+Wants=network-online.target
+Before=campusmobility.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/campusmobility-backup guard
+TimeoutStartSec=120s
+
+[Install]
+WantedBy=multi-user.target

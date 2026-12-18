@@ -1,0 +1,793 @@
+/* 관리자 화면. 이용자 화면(style.css)의 색·버튼·지도를 그대로 쓰고 책상 화면 폭으로 넓힌다.
+   바탕 #F4F6F3, 글자 #17211C, 강조 #17784A, 경고 #9A4A08. 누르는 곳은 44px 이상. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+button:focus-visible,
+.admin a:focus-visible,
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible,
+.choice input:focus-visible,
+.marker:focus-visible {
+  outline: 3px solid #17784a;
+  outline-offset: 2px;
+}
+button.warn {
+  background: #9a4a08;
+}
+button.warn:hover {
+  background: #7a3a06;
+}
+button.secondary.warn {
+  background: #fff;
+  color: #9a4a08;
+  border-color: #dcc1a8;
+}
+button.secondary.warn:hover {
+  background: #fbf3ec;
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #e4f1e8;
+  color: #0f5634;
+  font-size: 14px;
+}
+
+/* 한국어는 낱말 중간에서 줄을 바꾸지 않는다 */
+.admin,
+.admin-auth {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 로그인 · 인증 앱 등록 */
+.admin-auth {
+  max-width: 440px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 56px 20px 40px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.admin-auth.wide {
+  max-width: 600px;
+}
+.admin-auth-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin-auth-hero h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.25;
+}
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #dde3de;
+  border-radius: 16px;
+}
+.admin-form h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.admin-form .message {
+  margin: 0;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #3d4842;
+}
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  color: #17211c;
+  background: #fff;
+  border: 1px solid #b9c3bc;
+  border-radius: 10px;
+}
+.field textarea {
+  min-height: 64px;
+  padding: 10px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.field textarea[aria-invalid="true"] {
+  border-color: #8a1c12;
+}
+.field input.otp {
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.field textarea.secret {
+  min-height: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  word-break: break-all;
+  resize: none;
+  background: #f8faf8;
+}
+.enroll {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.qr {
+  display: block;
+  width: 200px;
+  height: 200px;
+  border: 1px solid #dde3de;
+  border-radius: 8px;
+}
+
+/* 로그인한 뒤의 틀: 윗줄(56px) + 탭 메뉴(48px)가 위에 붙어 있다 */
+.admin {
+  min-height: 100vh;
+}
+.admin-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #fff;
+  border-bottom: 1px solid #dde3de;
+}
+.admin .topbar {
+  padding: 0 24px;
+  border-bottom: none;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px;
+  overflow-x: auto;
+}
+.tabs a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 45px;
+  padding: 0 12px;
+  border-bottom: 3px solid transparent;
+  font-size: 15px;
+  font-weight: 500;
+  color: #3d4842;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tabs a:hover {
+  color: #0f5634;
+  background: #f4f6f3;
+}
+.tabs a[aria-current="page"] {
+  border-bottom-color: #17784a;
+  font-weight: 700;
+  color: #17211c;
+}
+.tabs a:focus-visible {
+  outline-offset: -3px;
+}
+.badge {
+  box-sizing: border-box;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #9a4a08;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* 하나뿐인 알림 칸. 아래로 내려 보던 중에도 결과가 보이게 메뉴 아래에 붙는다 */
+.say {
+  position: sticky;
+  top: 112px;
+  z-index: 2;
+}
+.say:empty {
+  margin-bottom: -16px;
+}
+.say .notice {
+  border: 1px solid #bcdcc8;
+  box-shadow: 0 2px 8px rgba(23, 33, 28, 0.08);
+}
+.admin-main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.admin-main .message {
+  margin: 0;
+}
+.summary-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.summary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+/* 전체 대수 줄. 캠퍼스 밖 표시가 생기고 없어져도 아래가 밀리지 않게 높이를 남겨 둔다 */
+.summary-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 30px;
+}
+.stat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #dde3de;
+  border-radius: 14px;
+  font-size: 15px;
+}
+.stat-label {
+  flex: 1;
+}
+.stat-n {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.admin-grid {
+  display: grid;
+  grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr);
+  gap: 16px;
+  align-items: start;
+}
+.admin-map {
+  position: sticky;
+  top: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.marker.toned.on {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 6px #17211c;
+}
+.admin-list {
+  background: #fff;
+  border: 1px solid #dde3de;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.table-box {
+  background: #fff;
+  border: 1px solid #dde3de;
+  border-radius: 14px;
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  overflow-wrap: break-word; /* 칸이 좁아져도 낱말 안에서 끊지 않는다 */
+}
+.table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #5b675f;
+  background: #f8faf8;
+  border-bottom: 1px solid #dde3de;
+}
+.table td {
+  height: 32px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #edf0ed;
+  vertical-align: middle;
+}
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+.table tr {
+  scroll-margin: 120px 0 16px;
+}
+.table tr.picked td {
+  background: #eaf4ed;
+}
+.table .mono {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.table .time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.table .strong {
+  font-weight: 700;
+}
+.table .text,
+.table .id {
+  min-width: 140px;
+  overflow-wrap: anywhere;
+}
+.table .text-link {
+  white-space: nowrap;
+}
+.table .id .text-link {
+  white-space: normal;
+}
+.table .who-when .sub {
+  display: block;
+  white-space: nowrap;
+}
+.bike-table td[data-label]:not(.why) {
+  white-space: nowrap;
+}
+.bike-table .low {
+  color: #9a4a08;
+  font-weight: 600;
+}
+/* 상태와 그 옆의 표시들. 좁으면 표시마다 줄을 바꾼다 */
+.marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.marks .chip {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+/* 고장 종류를 늘어놓는 표시. 길면 줄을 바꿔 표의 버튼을 밀어내지 않는다 */
+.marks a.chip {
+  max-width: 190px;
+  border-radius: 12px;
+  text-decoration: none;
+  white-space: normal;
+}
+.marks a.chip:hover {
+  background: #fbf3ec;
+}
+.chip.plain {
+  border-color: #b9c3bc;
+  color: #3d4842;
+}
+.state {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.state.due {
+  color: #9a4a08;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.why {
+  max-width: 280px;
+  color: #3d4842;
+  overflow-wrap: anywhere;
+}
+.act {
+  text-align: right;
+  white-space: nowrap;
+}
+.act button {
+  display: inline-flex;
+  min-width: 96px;
+}
+.form-row td {
+  padding: 12px;
+  background: #fbfcfb;
+}
+.reason-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.reason-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reason-actions button {
+  min-width: 128px;
+}
+.hint.over {
+  color: #8a1c12;
+}
+
+/* 자전거 말고 나머지 탭 */
+.admin-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.admin-screen section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* 한 탭 안의 구역 사이는 구역 안보다 넓게 띄운다 */
+.admin-screen > section + section {
+  margin-top: 16px;
+}
+.lines {
+  display: flex;
+  flex-direction: column;
+}
+.admin h1,
+.admin h2,
+.admin h3 {
+  margin: 0;
+  line-height: 1.3;
+}
+.admin h1:focus {
+  outline: none;
+}
+.admin h2 {
+  font-size: 18px;
+}
+.admin h3 {
+  font-size: 15px;
+}
+.screen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.screen-head h1 {
+  font-size: 24px;
+}
+.screen-head button {
+  margin-left: auto;
+}
+.admin a.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #17784a;
+}
+.crumbs {
+  margin-top: -8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+}
+.id {
+  font-size: 13px;
+  color: #3d4842;
+  overflow-wrap: anywhere;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.more {
+  align-self: center;
+  min-width: 200px;
+}
+
+/* 찾기 칸 */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dde3de;
+  border-radius: 14px;
+}
+.filters .field {
+  flex: 1 1 150px;
+}
+.filters button {
+  flex: 0 1 120px;
+  min-height: 48px;
+}
+
+/* 카드 하나에 신고나 불일치 하나 */
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.admin .card > button {
+  align-self: flex-start;
+}
+.card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.card-title h3 {
+  font-size: 17px;
+}
+.card-title .hint,
+.card-title .text-link {
+  margin-left: auto;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.card-actions button {
+  min-width: 128px;
+  min-height: 44px;
+}
+.card .warn-text {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.facts dt {
+  color: #5b675f;
+}
+.facts .part dt {
+  padding-left: 12px;
+}
+.facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.detail-grid .stack {
+  gap: 16px;
+}
+.report-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.file-problem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.5;
+}
+
+/* 카드 안에서 여는 입력 칸과 하나만 고르기 */
+.reason-form.boxed {
+  padding: 16px;
+  background: #fbfcfb;
+  border: 1px solid #dde3de;
+  border-radius: 12px;
+}
+.choices {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.choices legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #3d4842;
+}
+.choice label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #17784a;
+}
+.choice:has(input:disabled) label {
+  color: #5b675f;
+  cursor: default;
+}
+.choice .hint {
+  margin: -6px 0 6px 30px;
+  line-height: 1.5;
+}
+
+/* 좁은 노트북·태블릿: 지도 아래에 표, 자세히 보기는 한 줄로 */
+@media (max-width: 1080px) {
+  .admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-map {
+    position: static;
+    width: min(100%, 560px);
+  }
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table.wide th,
+  .table.wide td {
+    padding-inline: 8px;
+  }
+}
+
+/* 휴대폰: 요약 2칸, 지도 위·목록 아래, 표는 줄마다 카드 */
+@media (max-width: 760px) {
+  .admin .topbar {
+    padding: 0 12px;
+  }
+  .tabs {
+    padding: 0;
+  }
+  .admin-main {
+    padding: 12px 12px 32px;
+    gap: 12px;
+  }
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .stat {
+    padding: 10px 12px;
+  }
+  .stat-n {
+    font-size: 22px;
+  }
+  .say:empty {
+    margin-bottom: -12px;
+  }
+  .admin-map {
+    width: auto;
+  }
+  .facts > div {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+  }
+  .table tr {
+    padding: 10px 14px;
+    border-bottom: 1px solid #edf0ed;
+  }
+  .table td,
+  .table.wide td {
+    height: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 3px 0;
+    border: none;
+    text-align: right;
+  }
+  .table td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 13px;
+    color: #5b675f;
+    text-align: left;
+  }
+  .table td.act::before {
+    content: none;
+  }
+  .table .marks,
+  .table .links {
+    justify-content: flex-end;
+  }
+  .act button {
+    width: 100%;
+    margin-top: 6px;
+  }
+  .why {
+    max-width: none;
+  }
+  .form-row td {
+    display: block;
+    text-align: left;
+  }
+}
+@media (max-width: 520px) {
+  .enroll {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .enroll .stack {
+    width: 100%;
+  }
+  .admin-form {
+    padding: 18px;
+  }
+}
